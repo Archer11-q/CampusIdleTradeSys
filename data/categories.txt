@@ -1,0 +1,7 @@
+name|description|enabled
+digital|数码电子产品：手机、电脑、耳机等|1
+books|教材教辅、课外读物|1
+daily|生活用品：台灯、收纳、衣物等|1
+sports|运动器材：球拍、哑铃、瑜伽垫等|1
+postgrad|考研资料、笔记、真题|1
+other|其他闲置物品|1

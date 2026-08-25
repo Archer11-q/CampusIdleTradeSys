@@ -7,6 +7,9 @@ test/data/
 # —— 报表导出（运行时生成）——
 reports/
 
+# —— 最终交付压缩包（本地上传用，不入库）——
+deliverables/*.zip
+
 # —— 构建产物 ——
 build/
 cmake-build-*/
