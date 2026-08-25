@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 
 #include "config.h"
@@ -145,7 +146,100 @@ bool TradeSystem::saveAll() {
 }
 
 bool TradeSystem::exportReport() {
-    std::cout << "报表导出功能将在后续版本（V1.2）实现。" << std::endl;
+    utils::printTitle("报表导出（reports/ 目录）");
+    fs::create_directories(cfg::kReportsDir);
+
+    // 1. 统计分析结果
+    {
+        std::string path = utils::joinPath(cfg::kReportsDir, cfg::kStatReportFile);
+        std::ofstream out(path);
+        if (!out) {
+            std::cout << "导出失败：" << path << std::endl;
+            utils::pause();
+            return false;
+        }
+        out << "校园二手物品交易平台 - 统计分析报表" << std::endl;
+        out << "导出时间：" << utils::nowTime() << std::endl;
+        out << "----------------------------------------" << std::endl;
+        out << "商品总数：" << products_.size() << std::endl;
+        out << "订单总数：" << orders_.size() << std::endl;
+        out << "用户总数：" << users_.size() << std::endl;
+        out << "全平台商品成交转化率：" << utils::formatPrice(calcConversionRate()) << "%" << std::endl;
+        out << "闲置商品上架核销率：" << utils::formatPrice(statShelfRate()) << "%" << std::endl;
+        out << std::endl << "各品类销量与交易额占比：" << std::endl;
+        for (const auto& cat : allCategoriesZh()) {
+            int sales = 0;
+            double amt = 0.0;
+            for (const auto& o : orders_) {
+                if (o.payStatus != PayStatus::Paid) continue;
+                const Product* p = findProduct(o.productId);
+                if (p && categoryToZh(p->category) == cat) {
+                    ++sales;
+                    amt += o.amount;
+                }
+            }
+            out << "  " << cat << "：销量=" << sales << "，交易额=" << utils::formatPrice(amt)
+                << std::endl;
+        }
+    }
+
+    // 2. 热销商品 TOP10
+    {
+        std::string path = utils::joinPath(cfg::kReportsDir, cfg::kTop10ReportFile);
+        std::ofstream out(path);
+        if (!out) {
+            std::cout << "导出失败：" << path << std::endl;
+            utils::pause();
+            return false;
+        }
+        out << "校园二手物品交易平台 - 热销商品 TOP10" << std::endl;
+        out << "导出时间：" << utils::nowTime() << std::endl;
+        out << "----------------------------------------" << std::endl;
+        std::vector<Product> sorted = products_;
+        std::sort(sorted.begin(), sorted.end(), [](const Product& a, const Product& b) {
+            if (a.salesCount != b.salesCount) return a.salesCount > b.salesCount;
+            return a.price > b.price;
+        });
+        int n = std::min(10, static_cast<int>(sorted.size()));
+        if (n == 0) {
+            out << "（暂无商品数据）" << std::endl;
+        } else {
+            for (int i = 0; i < n; ++i) {
+                out << (i + 1) << ". " << sorted[i].productId << " " << sorted[i].name
+                    << " 销量=" << sorted[i].salesCount
+                    << " 标价=" << utils::formatPrice(sorted[i].price) << std::endl;
+            }
+        }
+    }
+
+    // 3. 未完成订单列表
+    {
+        std::string path = utils::joinPath(cfg::kReportsDir, cfg::kUnfinishedFile);
+        std::ofstream out(path);
+        if (!out) {
+            std::cout << "导出失败：" << path << std::endl;
+            utils::pause();
+            return false;
+        }
+        out << "校园二手物品交易平台 - 未完成订单列表" << std::endl;
+        out << "导出时间：" << utils::nowTime() << std::endl;
+        out << "----------------------------------------" << std::endl;
+        bool any = false;
+        for (const auto& o : orders_) {
+            if (o.fulfillStatus == OrderFulfillStatus::Done) continue;
+            any = true;
+            out << o.orderId << " | 商品=" << o.productId << " | 买家=" << o.buyerName
+                << " | " << o.orderTime << " | " << utils::formatPrice(o.amount)
+                << " | 支付=" << payStatusToZh(o.payStatus)
+                << " | 履约=" << fulfillStatusToZh(o.fulfillStatus) << std::endl;
+        }
+        if (!any) out << "（所有订单均已完成）" << std::endl;
+    }
+
+    std::cout << "已导出 3 份报表：" << std::endl;
+    std::cout << "  " << cfg::kStatReportFile << std::endl;
+    std::cout << "  " << cfg::kTop10ReportFile << std::endl;
+    std::cout << "  " << cfg::kUnfinishedFile << std::endl;
     utils::pause();
     return true;
 }
@@ -968,28 +1062,476 @@ void TradeSystem::queryAfterSaleOrders() {
     utils::pause();
 }
 
+// ==================== V1.2：信息修改（先定位 → 展示 → 编辑） ====================
+
+void TradeSystem::updateUser() {
+    utils::printTitle("用户信息修改");
+    User* target = nullptr;
+    if (currentUser_ && currentUser_->role == Role::Student) {
+        // 学生只能修改自己的资料
+        target = currentUser_;
+        std::cout << "当前用户：" << target->name << "（" << target->accountId << "）" << std::endl;
+    } else {
+        std::string id = utils::readLine("输入要修改的用户账号：");
+        target = findUser(id);
+        if (!target) {
+            std::cout << "未找到用户 " << id << "。" << std::endl;
+            utils::pause();
+            return;
+        }
+    }
+    for (;;) {
+        std::cout << "当前资料：姓名=" << target->name << " 电话=" << target->phone
+                  << " 邮箱=" << target->email << " 密码=" << target->password << std::endl;
+        std::cout << "选择修改项：1 姓名  2 电话  3 邮箱  4 登录密码  0 完成" << std::endl;
+        int c = utils::readInt("请选择：", 0, 4);
+        if (c == 0) break;
+        switch (c) {
+            case 1: target->name = utils::readLine("新姓名："); break;
+            case 2: target->phone = utils::readLine("新电话："); break;
+            case 3: target->email = utils::readLine("新邮箱："); break;
+            case 4: {
+                std::string p1 = utils::readLine("新密码：");
+                std::string p2 = utils::readLine("确认新密码：");
+                if (p1.empty() || p1 != p2) {
+                    std::cout << "密码为空或不一致，未修改。" << std::endl;
+                } else {
+                    target->password = p1;
+                    std::cout << "密码已更新。" << std::endl;
+                }
+                break;
+            }
+            default: break;
+        }
+        saveAll();
+        std::cout << "已保存。" << std::endl;
+    }
+    utils::pause();
+}
+
+void TradeSystem::updateProduct() {
+    utils::printTitle("商品信息修改");
+    std::string id = utils::readLine("输入要修改的商品编号：");
+    Product* p = findProduct(id);
+    if (!p) {
+        std::cout << "未找到商品 " << id << "。" << std::endl;
+        utils::pause();
+        return;
+    }
+    // 学生只能修改自己发布的商品
+    if (currentUser_ && currentUser_->role == Role::Student &&
+        p->publisherId != currentUser_->accountId) {
+        std::cout << "权限不足：只能修改自己发布的商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    for (;;) {
+        std::cout << "商品：" << p->productId << " " << p->name
+                  << " 分类=" << categoryToZh(p->category)
+                  << " 新旧=" << conditionToZh(p->condition)
+                  << " 标价=" << utils::formatPrice(p->price)
+                  << " 状态=" << productStatusToZh(p->status)
+                  << " 发布时间=" << p->publishTime << std::endl;
+        std::cout << "选择修改项：1 标价  2 新旧程度  3 商品分类  4 商品状态  5 发布时间  6 补录备注  0 完成"
+                  << std::endl;
+        int c = utils::readInt("请选择：", 0, 6);
+        if (c == 0) break;
+        switch (c) {
+            case 1: p->price = utils::readDouble("新标价：", config_.minPrice, config_.maxPrice); break;
+            case 2: p->condition = chooseCondition(); break;
+            case 3: p->category = chooseCategory(); break;
+            case 4: {
+                std::cout << "状态：1 待审核  2 上架  3 已售出  4 下架" << std::endl;
+                int s = utils::readInt("请选择状态：", 1, 4);
+                p->status = (s == 2) ? ProductStatus::OnSale
+                           : (s == 3) ? ProductStatus::Sold
+                           : (s == 4) ? ProductStatus::OffShelf
+                                      : ProductStatus::Pending;
+                break;
+            }
+            case 5: p->publishTime = inputTimeOrDefault("新发布时间（回车用当前时间）："); break;
+            case 6: p->remark = utils::readLine("补录交易备注："); break;
+            default: break;
+        }
+        saveAll();
+        std::cout << "已保存。" << std::endl;
+    }
+    utils::pause();
+}
+
+void TradeSystem::updateOrder() {
+    utils::printTitle("订单信息修改");
+    std::string id = utils::readLine("输入要修改的订单ID：");
+    Order* o = findOrder(id);
+    if (!o) {
+        std::cout << "未找到订单 " << id << "。" << std::endl;
+        utils::pause();
+        return;
+    }
+    showFullRecord(*o);
+    for (;;) {
+        std::cout << "选择修改项：1 支付状态  2 履约状态  3 售后处理  4 补录备注  0 完成" << std::endl;
+        int c = utils::readInt("请选择：", 0, 4);
+        if (c == 0) break;
+        switch (c) {
+            case 1: {
+                std::cout << "支付状态：1 已支付  2 未支付" << std::endl;
+                int pay = utils::readInt("请选择：", 1, 2);
+                o->payStatus = (pay == 1) ? PayStatus::Paid : PayStatus::Unpaid;
+                break;
+            }
+            case 2: {
+                std::cout << "履约状态：1 待付款  2 待发货  3 已完成  4 售后中" << std::endl;
+                int fl = utils::readInt("请选择：", 1, 4);
+                switch (fl) {
+                    case 1: o->fulfillStatus = OrderFulfillStatus::PendingPay; break;
+                    case 2: o->fulfillStatus = OrderFulfillStatus::PendingShip; break;
+                    case 3: o->fulfillStatus = OrderFulfillStatus::Done; break;
+                    default: o->fulfillStatus = OrderFulfillStatus::AfterSale; break;
+                }
+                break;
+            }
+            case 3: o->afterSaleInfo = utils::readLine("填写售后处理记录："); break;
+            case 4: o->remark = utils::readLine("补录交易备注："); break;
+            default: break;
+        }
+        saveAll();
+        std::cout << "已保存。" << std::endl;
+    }
+    utils::pause();
+}
+
+// ==================== V1.2：删除（先定位 → 展示 → CONFIRM 确认） ====================
+
+void TradeSystem::deleteUser() {
+    utils::printTitle("用户删除（废弃账号清理）");
+    if (!hasPermission(Role::Admin)) {
+        std::cout << "权限不足：仅系统管理员可删除用户账号。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要删除的用户账号：");
+    User* u = findUser(id);
+    if (!u) {
+        std::cout << "未找到用户 " << id << "。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (u->accountId == currentUser_->accountId) {
+        std::cout << "不能删除当前登录账号。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::cout << "即将删除用户：" << u->accountId << " " << u->name
+              << "（" << roleToZh(u->role) << "）" << std::endl;
+    // 关联检查
+    int prodCount = 0, orderCount = 0;
+    for (const auto& p : products_) if (p.publisherId == id) ++prodCount;
+    for (const auto& o : orders_) if (o.buyerId == id) ++orderCount;
+    if (prodCount > 0 || orderCount > 0) {
+        std::cout << "警告：该用户名下还有 " << prodCount << " 件商品、"
+                  << orderCount << " 笔订单。" << std::endl;
+    }
+    if (!utils::readConfirm("输入 CONFIRM 确认删除，其他任意键取消：", cfg::kConfirmWord)) {
+        std::cout << "已取消删除。" << std::endl;
+        utils::pause();
+        return;
+    }
+    // 同步删除名下商品与订单
+    products_.erase(std::remove_if(products_.begin(), products_.end(),
+                                   [&](const Product& p) { return p.publisherId == id; }),
+                    products_.end());
+    orders_.erase(std::remove_if(orders_.begin(), orders_.end(),
+                                 [&](const Order& o) { return o.buyerId == id; }),
+                  orders_.end());
+    users_.erase(std::remove_if(users_.begin(), users_.end(),
+                                [&](const User& x) { return x.accountId == id; }),
+                 users_.end());
+    saveAll();
+    std::cout << "用户及其名下商品、订单已删除。" << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::deleteProduct() {
+    utils::printTitle("商品删除（违规商品下架删除）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可删除商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要删除的商品编号：");
+    Product* p = findProduct(id);
+    if (!p) {
+        std::cout << "未找到商品 " << id << "。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::cout << "即将删除商品：" << p->productId << " " << p->name
+              << " 状态=" << productStatusToZh(p->status)
+              << " 标价=" << utils::formatPrice(p->price) << std::endl;
+    // 关联检查：相关订单
+    int orderCount = 0;
+    for (const auto& o : orders_) if (o.productId == id) ++orderCount;
+    if (orderCount > 0) {
+        std::cout << "警告：该商品关联 " << orderCount << " 笔订单，删除将同时作废这些订单。"
+                  << std::endl;
+    }
+    if (!utils::readConfirm("输入 CONFIRM 确认删除，其他任意键取消：", cfg::kConfirmWord)) {
+        std::cout << "已取消删除。" << std::endl;
+        utils::pause();
+        return;
+    }
+    orders_.erase(std::remove_if(orders_.begin(), orders_.end(),
+                                 [&](const Order& o) { return o.productId == id; }),
+                  orders_.end());
+    products_.erase(std::remove_if(products_.begin(), products_.end(),
+                                   [&](const Product& x) { return x.productId == id; }),
+                    products_.end());
+    saveAll();
+    std::cout << "商品及其关联订单已删除。" << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::deleteOrder() {
+    utils::printTitle("订单删除（无效订单作废）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可删除订单。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要删除的订单ID：");
+    Order* o = findOrder(id);
+    if (!o) {
+        std::cout << "未找到订单 " << id << "。" << std::endl;
+        utils::pause();
+        return;
+    }
+    showFullRecord(*o);
+    if (!utils::readConfirm("输入 CONFIRM 确认作废删除，其他任意键取消：", cfg::kConfirmWord)) {
+        std::cout << "已取消删除。" << std::endl;
+        utils::pause();
+        return;
+    }
+    orders_.erase(std::remove_if(orders_.begin(), orders_.end(),
+                                 [&](const Order& x) { return x.orderId == id; }),
+                  orders_.end());
+    saveAll();
+    std::cout << "订单已删除。" << std::endl;
+    utils::pause();
+}
+
+// ==================== V1.2：排序（DSH.md §2.2-E） ====================
+
+void TradeSystem::sortByPublishTime() {
+    utils::printTitle("按商品发布时间排序（早→晚）");
+    std::vector<Product> sorted = products_;
+    std::sort(sorted.begin(), sorted.end(), [](const Product& a, const Product& b) {
+        if (a.publishTime != b.publishTime) return a.publishTime < b.publishTime;
+        return a.productId < b.productId;
+    });
+    for (const auto& p : sorted) {
+        std::cout << p.productId << " | " << p.name << " | " << utils::formatPrice(p.price)
+                  << " | " << p.publishTime << " | " << productStatusToZh(p.status) << std::endl;
+    }
+    utils::pause();
+}
+
+void TradeSystem::sortBySales() {
+    utils::printTitle("按商品成交销量排序（高→低，相同按标价高→低）");
+    std::vector<Product> sorted = products_;
+    std::sort(sorted.begin(), sorted.end(), [](const Product& a, const Product& b) {
+        if (a.salesCount != b.salesCount) return a.salesCount > b.salesCount;
+        return a.price > b.price; // 并列规则（DSH.md §10）
+    });
+    for (const auto& p : sorted) {
+        std::cout << p.productId << " | " << p.name << " | 销量=" << p.salesCount
+                  << " | 标价=" << utils::formatPrice(p.price)
+                  << " | " << productStatusToZh(p.status) << std::endl;
+    }
+    utils::pause();
+}
+
+void TradeSystem::sortByOrderTime() {
+    utils::printTitle("按订单下单时间排序（新→旧，相同按订单ID升序）");
+    std::vector<Order> sorted = orders_;
+    std::sort(sorted.begin(), sorted.end(), [](const Order& a, const Order& b) {
+        if (a.orderTime != b.orderTime) return a.orderTime > b.orderTime;
+        return a.orderId < b.orderId; // 并列规则（DSH.md §10）
+    });
+    for (const auto& o : sorted) {
+        std::cout << o.orderId << " | 商品=" << o.productId << " | 买家=" << o.buyerName
+                  << " | " << o.orderTime << " | " << utils::formatPrice(o.amount)
+                  << " | " << fulfillStatusToZh(o.fulfillStatus) << std::endl;
+    }
+    utils::pause();
+}
+
+// ==================== V1.2：统计分析（DSH.md §2.2-D，含函数重载） ====================
+
+// 辅助：解析时间字符串为分钟数（用于时段计算），格式 YYYY-MM-DD HH:MM
+static long long toMinutes(const std::string& t) {
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0;
+    std::sscanf(t.c_str(), "%d-%d-%d %d:%d", &y, &mo, &d, &h, &mi);
+    return (static_cast<long long>(y) * 12 * 31 + mo) * 31 * 24 * 60 + d * 24 * 60 + h * 60 + mi;
+}
+
+void TradeSystem::statByTimeRange() {
+    utils::printTitle("指定时间段统计");
+    std::string t1 = utils::readLine("起始时间（YYYY-MM-DD HH:MM，回车不限）：");
+    std::string t2 = utils::readLine("截止时间（YYYY-MM-DD HH:MM，回车不限）：");
+    if (t1.empty()) t1 = "0000-01-01 00:00";
+    if (t2.empty()) t2 = "9999-12-31 23:59";
+    long long b = toMinutes(t1), e = toMinutes(t2);
+
+    int orderCnt = 0;
+    double totalAmount = 0.0;
+    for (const auto& o : orders_) {
+        long long t = toMinutes(o.orderTime);
+        if (t >= b && t <= e) {
+            ++orderCnt;
+            if (o.payStatus == PayStatus::Paid) totalAmount += o.amount;
+        }
+    }
+    std::cout << "时间段：" << t1 << " ~ " << t2 << std::endl;
+    std::cout << "订单总量：" << orderCnt << " 笔" << std::endl;
+    std::cout << "交易总额（已支付）：" << utils::formatPrice(totalAmount) << " 元" << std::endl;
+    std::cout << "全平台商品成交转化率：" << utils::formatPrice(calcConversionRate()) << "%" << std::endl;
+    std::cout << "闲置商品上架核销率：" << utils::formatPrice(statShelfRate()) << "%" << std::endl;
+    utils::pause();
+}
+
+// 重载1：单类商品成交转化率
+double TradeSystem::calcConversionRate(const std::string& category) {
+    int total = 0, sold = 0;
+    for (const auto& p : products_) {
+        if (categoryToZh(p.category) == category || categoryToStr(p.category) == category) {
+            ++total;
+            if (p.status == ProductStatus::Sold) ++sold;
+        }
+    }
+    if (total == 0) return 0.0;
+    return static_cast<double>(sold) / total * 100.0;
+}
+
+// 重载2：全平台平均成交转化率
+double TradeSystem::calcConversionRate() {
+    int total = 0, sold = 0;
+    for (const auto& p : products_) {
+        ++total;
+        if (p.status == ProductStatus::Sold) ++sold;
+    }
+    if (total == 0) return 0.0;
+    return static_cast<double>(sold) / total * 100.0;
+}
+
+// 上架核销率：已售出商品数 ÷ 曾上架（非待审核）商品总数
+double TradeSystem::statShelfRate() {
+    int listed = 0, sold = 0;
+    for (const auto& p : products_) {
+        if (p.status == ProductStatus::Pending) continue; // 待审核未上架
+        ++listed;
+        if (p.status == ProductStatus::Sold) ++sold;
+    }
+    if (listed == 0) return 0.0;
+    return static_cast<double>(sold) / listed * 100.0;
+}
+
+void TradeSystem::statCategoryShare() {
+    utils::printTitle("品类销量分布与交易额占比");
+    // 分类 -> {销量, 交易额}
+    std::map<std::string, std::pair<int, double>> stat;
+    int totalSales = 0;
+    double totalAmount = 0.0;
+    for (const auto& o : orders_) {
+        if (o.payStatus != PayStatus::Paid) continue;
+        const Product* p = findProduct(o.productId);
+        if (!p) continue;
+        std::string cat = categoryToZh(p->category);
+        stat[cat].first += 1;                       // 订单笔数近似销量
+        stat[cat].second += o.amount;
+        totalSales += 1;
+        totalAmount += o.amount;
+    }
+    for (const auto& cat : allCategoriesZh()) {
+        auto it = stat.find(cat);
+        int sales = it != stat.end() ? it->second.first : 0;
+        double amt = it != stat.end() ? it->second.second : 0.0;
+        double salesPct = totalSales > 0 ? static_cast<double>(sales) / totalSales * 100.0 : 0.0;
+        double amtPct = totalAmount > 0 ? amt / totalAmount * 100.0 : 0.0;
+        std::cout << cat << "：销量=" << sales
+                  << "（" << utils::formatPrice(salesPct) << "%），交易额="
+                  << utils::formatPrice(amt) << "（" << utils::formatPrice(amtPct) << "%）"
+                  << std::endl;
+    }
+    std::cout << "合计：销量=" << totalSales << "，交易额=" << utils::formatPrice(totalAmount)
+              << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::statDailyWeeklyDistribution() {
+    utils::printTitle("每日/每周下单时段分布");
+    std::map<int, int> hourly;   // 0-23
+    std::map<int, int> weekly;   // 1-7（周一~周日）
+    for (const auto& o : orders_) {
+        int h = 0, wd = 0;
+        std::sscanf(o.orderTime.c_str(), "%*d-%*d-%*d %d:%*d", &h);
+        // 用订单时间算出星期几（简化：以固定基准日推算，仅用于分布展示）
+        int y = 0, mo = 0, d = 0;
+        std::sscanf(o.orderTime.c_str(), "%d-%d-%d", &y, &mo, &d);
+        std::tm tm{}; tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = d;
+        std::time_t tt = std::mktime(&tm);
+        std::tm* lt = std::localtime(&tt);
+        wd = lt->tm_wday == 0 ? 7 : lt->tm_wday; // 周日记为7
+        ++hourly[h];
+        ++weekly[wd];
+    }
+    std::cout << "每日时段分布（0-23时）：" << std::endl;
+    for (int h = 0; h < 24; ++h) {
+        if (hourly[h] > 0) {
+            std::cout << "  " << h << "时：" << hourly[h] << " 笔" << std::endl;
+        }
+    }
+    if (hourly.empty()) std::cout << "  （无订单数据）" << std::endl;
+    std::cout << "每周分布（1=周一 ... 7=周日）：" << std::endl;
+    for (int w = 1; w <= 7; ++w) {
+        if (weekly[w] > 0) {
+            std::cout << "  周" << w << "：" << weekly[w] << " 笔" << std::endl;
+        }
+    }
+    if (weekly.empty()) std::cout << "  （无订单数据）" << std::endl;
+    // 平均单场成交率（简化：已售出/上架总数）
+    std::cout << "平台平均单场商品成交率：" << utils::formatPrice(calcConversionRate()) << "%"
+              << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::statUserActivity() {
+    utils::printTitle("用户交易活跃度分析");
+    std::map<std::string, std::pair<std::string, std::pair<int, double>>> stat; // 学号->{姓名,{订单数,总额}}
+    for (const auto& o : orders_) {
+        stat[o.buyerId].first = o.buyerName;
+        stat[o.buyerId].second.first += 1;
+        if (o.payStatus == PayStatus::Paid) stat[o.buyerId].second.second += o.amount;
+    }
+    if (stat.empty()) {
+        std::cout << "（无订单数据）" << std::endl;
+        utils::pause();
+        return;
+    }
+    for (const auto& kv : stat) {
+        std::cout << kv.second.first << "（" << kv.first << "）：订单 " << kv.second.second.first
+                  << " 笔，交易额 " << utils::formatPrice(kv.second.second.second) << " 元"
+                  << std::endl;
+    }
+    utils::pause();
+}
+
 // ==================== 占位实现（后续版本填充） ====================
 static void notImplemented(const std::string& feature) {
     std::cout << "【" << feature << "】功能将在后续版本实现（见 DSH.md §12 版本规划）。" << std::endl;
     utils::pause();
 }
 
-void TradeSystem::updateUser()              { notImplemented("用户信息修改"); }
-void TradeSystem::updateProduct()           { notImplemented("商品信息修改"); }
-void TradeSystem::updateOrder()             { notImplemented("订单信息修改"); }
-void TradeSystem::deleteUser()              { notImplemented("用户删除"); }
-void TradeSystem::deleteProduct()           { notImplemented("商品删除"); }
-void TradeSystem::deleteOrder()             { notImplemented("订单删除"); }
-void TradeSystem::sortByPublishTime()       { notImplemented("按发布时间排序"); }
-void TradeSystem::sortBySales()             { notImplemented("按销量排序"); }
-void TradeSystem::sortByOrderTime()         { notImplemented("按下单时间排序"); }
-void TradeSystem::statByTimeRange()         { notImplemented("时段统计"); }
-double TradeSystem::calcConversionRate() { return 0.0; }
-double TradeSystem::calcConversionRate(const std::string&) { return 0.0; }
-void TradeSystem::statCategoryShare()       { notImplemented("品类占比统计"); }
-void TradeSystem::statDailyWeeklyDistribution() { notImplemented("时段分布统计"); }
-void TradeSystem::statShelfRate()           { notImplemented("上架核销率统计"); }
-void TradeSystem::statUserActivity()        { notImplemented("用户活跃度分析"); }
 void TradeSystem::manageCategory()          { notImplemented("分类管理"); }
 void TradeSystem::editPlatformConfig()      { notImplemented("平台规则配置"); }
 void TradeSystem::publishAnnouncement()     { notImplemented("公告发布"); }

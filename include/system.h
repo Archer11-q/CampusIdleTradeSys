@@ -109,7 +109,7 @@ public:
     double calcConversionRate(const std::string& category);
     void statCategoryShare();
     void statDailyWeeklyDistribution();
-    void statShelfRate();
+    double statShelfRate();   // 返回上架核销率（%），供统计与报表复用
     void statUserActivity();
 
     // ---- 分类 / 规则 / 公告 ----

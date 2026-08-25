@@ -72,6 +72,36 @@ static void printAdminMenu() {
     utils::printDivider();
 }
 
+// ==================== 数据统计子菜单（运营 11 / 管理员 7） ====================
+static void runStatMenu(TradeSystem& sys) {
+    for (;;) {
+        utils::printMenuHeader("交易数据统计");
+        std::cout << " 1  指定时间段统计（订单量/交易额/转化率）" << std::endl;
+        std::cout << " 2  品类销量分布与交易额占比" << std::endl;
+        std::cout << " 3  每日/每周下单时段分布" << std::endl;
+        std::cout << " 4  用户交易活跃度分析" << std::endl;
+        std::cout << " 5  闲置商品上架核销率" << std::endl;
+        std::cout << " 0  返回上级菜单" << std::endl;
+        utils::printDivider();
+        int choice = utils::readInt("请选择操作：", 0, 5);
+        switch (choice) {
+            case 0: return;
+            case 1: sys.statByTimeRange(); break;
+            case 2: sys.statCategoryShare(); break;
+            case 3: sys.statDailyWeeklyDistribution(); break;
+            case 4: sys.statUserActivity(); break;
+            case 5: {
+                utils::printTitle("闲置商品上架核销率");
+                std::cout << "上架核销率：" << utils::formatPrice(sys.statShelfRate()) << "%"
+                          << std::endl;
+                utils::pause();
+                break;
+            }
+            default: break;
+        }
+    }
+}
+
 // ==================== 学生菜单分发 ====================
 static void runStudentMenu(TradeSystem& sys) {
     for (;;) {
@@ -89,7 +119,20 @@ static void runStudentMenu(TradeSystem& sys) {
             case 8: sys.queryOrder(); break;            // 进度跟踪复用查询（V1.1 细化）
             case 9: sys.updateOrder(); break;
             case 10: sys.updateUser(); break;
-            case 11: std::cout << "【密码重置】将在后续版本提供交互式重置流程。" << std::endl; break;
+            case 11: {
+                // 交互式密码重置（登录权限验证扩展）
+                std::string oldP = utils::readLine("原密码：");
+                std::string newP1 = utils::readLine("新密码：");
+                std::string newP2 = utils::readLine("确认新密码：");
+                if (newP1 != newP2) {
+                    std::cout << "两次输入的新密码不一致，重置失败。" << std::endl;
+                } else if (sys.changePassword(oldP, newP1)) {
+                    std::cout << "密码重置成功。" << std::endl;
+                } else {
+                    std::cout << "原密码错误，重置失败。" << std::endl;
+                }
+                break;
+            }
             case 12: sys.listAnnouncements(); break;
             default: break;
         }
@@ -114,7 +157,7 @@ static void runOperatorMenu(TradeSystem& sys) {
             case 8: sys.updateOrder(); break;           // 售后处理复用修改（V1.3 细化）
             case 9: sys.manageCategory(); break;
             case 10: sys.editPlatformConfig(); break;
-            case 11: sys.statByTimeRange(); break;
+            case 11: runStatMenu(sys); break;
             case 12: sys.exportReport(); break;
             default: break;
         }
@@ -122,7 +165,7 @@ static void runOperatorMenu(TradeSystem& sys) {
     }
 }
 
-// ==================== 管理员：数据监控子菜单（含专项查询） ====================
+// ==================== 管理员：数据监控子菜单（含专项查询与排序） ====================
 static void runAdminMonitor(TradeSystem& sys) {
     for (;;) {
         utils::printMenuHeader("全局数据监控 / 专项查询");
@@ -134,9 +177,11 @@ static void runAdminMonitor(TradeSystem& sys) {
         std::cout << " 6  已下架闲置商品查询" << std::endl;
         std::cout << " 7  售后中订单筛选" << std::endl;
         std::cout << " 8  用户信息查询" << std::endl;
+        std::cout << " 9  商品排序浏览" << std::endl;
+        std::cout << "10  订单排序浏览" << std::endl;
         std::cout << " 0  返回上级菜单" << std::endl;
         utils::printDivider();
-        int choice = utils::readInt("请选择操作：", 0, 8);
+        int choice = utils::readInt("请选择操作：", 0, 10);
         switch (choice) {
             case 0: return;
             case 1: sys.showAllProducts(); break;
@@ -147,6 +192,17 @@ static void runAdminMonitor(TradeSystem& sys) {
             case 6: sys.queryOffShelfProducts(); break;
             case 7: sys.queryAfterSaleOrders(); break;
             case 8: sys.queryUser(); break;
+            case 9: {
+                utils::printTitle("商品排序浏览");
+                std::cout << "1 按发布时间（早→晚）  2 按成交销量（高→低）" << std::endl;
+                int s = utils::readInt("请选择：", 1, 2);
+                if (s == 1) sys.sortByPublishTime();
+                else sys.sortBySales();
+                return; // 排序结果展示完直接返回主菜单（避免双重 pause）
+            }
+            case 10:
+                sys.sortByOrderTime();
+                return; // 同上
             default: break;
         }
         utils::pause();
@@ -165,9 +221,9 @@ static void runAdminMenu(TradeSystem& sys) {
             case 3: sys.updateUser(); break;
             case 4: sys.updateUser(); break;            // 商户审核复用修改（V1.3 细化）
             case 5: sys.manageCategory(); break;        // 权限管理 V1.3 细化
-            case 6: runAdminMonitor(sys); break;        // 全局数据监控 + 专项查询
-            case 7: sys.statByTimeRange(); break;
-            case 8: sys.statCategoryShare(); break;
+            case 6: runAdminMonitor(sys); break;        // 全局数据监控 + 专项查询 + 排序
+            case 7: runStatMenu(sys); break;            // 年度/学期统计分析
+            case 8: sys.statCategoryShare(); break;     // 品类占比/流转趋势分析
             case 9: sys.publishAnnouncement(); break;
             case 10: sys.checkDataAnomaly(); break;
             default: break;
