@@ -30,10 +30,11 @@ static void printStudentMenu() {
     std::cout << " 6  下架我的商品" << std::endl;
     std::cout << " 7  我的订单查询" << std::endl;
     std::cout << " 8  订单进度跟踪" << std::endl;
-    std::cout << " 9  申请售后" << std::endl;
-    std::cout << "10  修改个人资料" << std::endl;
-    std::cout << "11  重置登录密码" << std::endl;
-    std::cout << "12  浏览平台公告" << std::endl;
+    std::cout << " 9  购买商品（下单）" << std::endl;
+    std::cout << "10  申请售后" << std::endl;
+    std::cout << "11  修改个人资料" << std::endl;
+    std::cout << "12  重置登录密码" << std::endl;
+    std::cout << "13  浏览平台公告" << std::endl;
     std::cout << " 0  退出登录" << std::endl;
     utils::printDivider();
 }
@@ -45,7 +46,7 @@ static void printOperatorMenu() {
     std::cout << " 3  商品审核" << std::endl;
     std::cout << " 4  商品修改" << std::endl;
     std::cout << " 5  商品下架/删除" << std::endl;
-    std::cout << " 6  订单审核/状态更新" << std::endl;
+    std::cout << " 6  订单状态管理" << std::endl;
     std::cout << " 7  发货确认" << std::endl;
     std::cout << " 8  售后响应与处理" << std::endl;
     std::cout << " 9  商品分类管理" << std::endl;
@@ -54,6 +55,28 @@ static void printOperatorMenu() {
     std::cout << "12  报表导出" << std::endl;
     std::cout << " 0  退出登录" << std::endl;
     utils::printDivider();
+}
+
+// ==================== 运营：订单状态管理子菜单（V1.3 状态机） ====================
+static void runOrderStatusMenu(TradeSystem& sys) {
+    for (;;) {
+        utils::printMenuHeader("订单状态管理");
+        std::cout << " 1  支付确认（待付款 → 待发货）" << std::endl;
+        std::cout << " 2  发货确认（待发货 → 已完成）" << std::endl;
+        std::cout << " 3  售后处理（售后中 → 已完成）" << std::endl;
+        std::cout << " 4  订单信息修改（通用）" << std::endl;
+        std::cout << " 0  返回上级菜单" << std::endl;
+        utils::printDivider();
+        int choice = utils::readInt("请选择操作：", 0, 4);
+        switch (choice) {
+            case 0: return;
+            case 1: sys.payOrder(); break;
+            case 2: sys.shipOrder(); break;
+            case 3: sys.processAfterSale(); break;
+            case 4: sys.updateOrder(); break;
+            default: break;
+        }
+    }
 }
 
 static void printAdminMenu() {
@@ -106,20 +129,21 @@ static void runStatMenu(TradeSystem& sys) {
 static void runStudentMenu(TradeSystem& sys) {
     for (;;) {
         printStudentMenu();
-        int choice = utils::readInt("请选择操作：", 0, 12);
+        int choice = utils::readInt("请选择操作：", 0, 13);
         switch (choice) {
             case 0: sys.logout(); return;
             case 1: sys.showAllProducts(); break;
             case 2: sys.queryProduct(); break;
-            case 3: sys.queryProduct(); break;          // 详情复用查询定位（V1.1 细化）
+            case 3: sys.queryProduct(); break;          // 详情复用查询定位
             case 4: sys.addProduct(); break;
             case 5: sys.updateProduct(); break;
-            case 6: sys.updateProduct(); break;         // 下架复用修改（V1.3 细化）
+            case 6: sys.offShelfMyProduct(); break;     // 下架我的商品（V1.3）
             case 7: sys.queryOrder(); break;
-            case 8: sys.queryOrder(); break;            // 进度跟踪复用查询（V1.1 细化）
-            case 9: sys.updateOrder(); break;
-            case 10: sys.updateUser(); break;
-            case 11: {
+            case 8: sys.queryOrder(); break;            // 进度跟踪复用查询
+            case 9: sys.buyProduct(); break;            // 购买商品（下单）（V1.3）
+            case 10: sys.requestAfterSale(); break;     // 申请售后（V1.3）
+            case 11: sys.updateUser(); break;
+            case 12: {
                 // 交互式密码重置（登录权限验证扩展）
                 std::string oldP = utils::readLine("原密码：");
                 std::string newP1 = utils::readLine("新密码：");
@@ -133,7 +157,7 @@ static void runStudentMenu(TradeSystem& sys) {
                 }
                 break;
             }
-            case 12: sys.listAnnouncements(); break;
+            case 13: sys.listAnnouncements(); break;
             default: break;
         }
         utils::pause();
@@ -149,12 +173,12 @@ static void runOperatorMenu(TradeSystem& sys) {
             case 0: sys.logout(); return;
             case 1: sys.addProduct(); break;
             case 2: sys.addOrder(); break;
-            case 3: sys.updateProduct(); break;         // 审核复用修改（V1.3 细化）
+            case 3: sys.reviewProduct(); break;         // 商品审核（V1.3）
             case 4: sys.updateProduct(); break;
             case 5: sys.deleteProduct(); break;
-            case 6: sys.updateOrder(); break;
-            case 7: sys.updateOrder(); break;           // 发货确认复用修改（V1.3 细化）
-            case 8: sys.updateOrder(); break;           // 售后处理复用修改（V1.3 细化）
+            case 6: runOrderStatusMenu(sys); break;     // 订单状态管理（V1.3）
+            case 7: sys.shipOrder(); break;             // 发货确认（V1.3）
+            case 8: sys.processAfterSale(); break;      // 售后处理（V1.3）
             case 9: sys.manageCategory(); break;
             case 10: sys.editPlatformConfig(); break;
             case 11: runStatMenu(sys); break;

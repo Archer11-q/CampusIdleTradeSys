@@ -93,6 +93,15 @@ public:
     void updateProduct();
     void updateOrder();
 
+    // ---- V1.3 业务流转（商品/订单状态机，DSH.md §7）----
+    void reviewProduct();      // 商品审核：待审核 → 上架/驳回删除
+    void buyProduct();         // 学生购买：下单（待付款），可选立即支付
+    void payOrder();           // 支付确认：待付款 → 待发货（商品联动已售出）
+    void shipOrder();          // 发货确认：待发货 → 已完成
+    void requestAfterSale();   // 买家申请售后：已完成 → 售后中
+    void processAfterSale();   // 运营售后处理：售后中 → 已完成（记录处理结果）
+    void offShelfMyProduct();  // 学生下架自己的商品：上架 → 下架
+
     // ---- 删除（先定位 -> 展示 -> 输入确认指令）----
     void deleteUser();
     void deleteProduct();

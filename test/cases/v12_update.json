@@ -21,8 +21,9 @@
     },
     {
       "name": "update_order_status",
-      "input": "\nop0001\nop123456\n\n6\nO2026001\n2\n2\n0\n\n0\n\n",
+      "input": "\nop0001\nop123456\n\n6\n4\nO2026001\n2\n2\n0\n\n0\n\n0\n\n",
       "expect_contains": [
+        "订单状态管理",
         "订单信息修改",
         "已保存。"
       ],

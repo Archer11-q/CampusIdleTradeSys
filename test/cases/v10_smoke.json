@@ -35,12 +35,13 @@
       "expect_not_contains": ["账号或密码错误"]
     },
     {
-      "name": "operator_login_placeholder",
-      "input": "\nop0001\nop123456\n\n9\n\n0\n\n",
+      "name": "operator_login_menu",
+      "input": "\nop0001\nop123456\n\n9\n0\n\n0\n\n",
       "expect_contains": [
         "登录成功！欢迎 运营小张（平台运营）",
         "平台运营商户",
-        "【分类管理】功能将在后续版本实现"
+        "商品分类管理",
+        "digital"
       ],
       "expect_not_contains": ["账号或密码错误"]
     },

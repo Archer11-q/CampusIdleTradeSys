@@ -246,9 +246,11 @@ bool TradeSystem::exportReport() {
 
 // ---- 单文件读写 ----
 static std::string sanitizeField(const std::string& s) {
-    // 字段内不允许出现分隔符 '|'，写入时替换为空格，读取不受影响
+    // 字段内不允许出现分隔符 '|' 与换行（避免破坏 | 分隔格式），写入时替换
     std::string r = s;
     std::replace(r.begin(), r.end(), '|', ' ');
+    std::replace(r.begin(), r.end(), '\n', ' ');
+    std::replace(r.begin(), r.end(), '\r', ' ');
     return r;
 }
 
@@ -1062,6 +1064,284 @@ void TradeSystem::queryAfterSaleOrders() {
     utils::pause();
 }
 
+// ==================== V1.3：业务流转（商品/订单状态机，DSH.md §7） ====================
+
+// 生成下一个订单ID（O + 当前年份 + 4位序号）
+static std::string nextOrderId(const std::vector<Order>& orders) {
+    std::string prefix = "O";
+    int maxSeq = 0;
+    for (const auto& o : orders) {
+        const std::string& id = o.orderId;
+        if (id.size() >= 4 && id[0] == 'O') {
+            try { maxSeq = std::max(maxSeq, std::stoi(id.substr(1))); } catch (...) {}
+        }
+    }
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "O%04d", maxSeq + 1);
+    return std::string(buf);
+}
+
+void TradeSystem::reviewProduct() {
+    utils::printTitle("商品审核（待审核 → 上架/驳回删除）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可审核商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    // 列出待审核商品
+    std::vector<const Product*> pending;
+    for (const auto& p : products_) {
+        if (p.status == ProductStatus::Pending) pending.push_back(&p);
+    }
+    if (pending.empty()) {
+        std::cout << "（没有待审核商品）" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::cout << "待审核商品：" << std::endl;
+    for (const auto* p : pending) {
+        std::cout << p->productId << " | " << p->name << " | " << categoryToZh(p->category)
+                  << " | " << utils::formatPrice(p->price) << " | 发布人：" << p->publisherName
+                  << std::endl;
+    }
+    std::string id = utils::readLine("输入要审核的商品编号（0 返回）：");
+    if (id == "0") return;
+    Product* p = findProduct(id);
+    if (!p || p->status != ProductStatus::Pending) {
+        std::cout << "该商品不存在或不在待审核状态。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::cout << "审核操作：1 审核通过（上架）  2 驳回删除" << std::endl;
+    int c = utils::readInt("请选择：", 1, 2);
+    if (c == 1) {
+        p->status = ProductStatus::OnSale;
+        saveAll();
+        std::cout << "商品 " << p->productId << " 已审核通过并上架。" << std::endl;
+    } else {
+        if (!utils::readConfirm("驳回将删除该商品，输入 CONFIRM 确认：", cfg::kConfirmWord)) {
+            std::cout << "已取消驳回。" << std::endl;
+        } else {
+            products_.erase(std::remove_if(products_.begin(), products_.end(),
+                                           [&](const Product& x) { return x.productId == id; }),
+                            products_.end());
+            saveAll();
+            std::cout << "商品 " << id << " 已驳回删除。" << std::endl;
+        }
+    }
+    utils::pause();
+}
+
+void TradeSystem::buyProduct() {
+    utils::printTitle("购买商品（下单）");
+    if (!hasPermission(Role::Student)) {
+        std::cout << "权限不足：仅学生用户可购买商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要购买的商品编号（0 返回）：");
+    if (id == "0") return;
+    Product* p = findProduct(id);
+    if (!p) {
+        std::cout << "商品不存在。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (p->status != ProductStatus::OnSale) {
+        std::cout << "该商品当前状态为「" << productStatusToZh(p->status) << "」，不可购买。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (p->publisherId == currentUser_->accountId) {
+        std::cout << "不能购买自己发布的商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    Order o;
+    o.orderId = nextOrderId(orders_);
+    o.productId = p->productId;
+    o.buyerId = currentUser_->accountId;
+    o.buyerName = currentUser_->name;
+    o.orderTime = utils::nowTime();
+    o.amount = p->price;
+    o.payStatus = PayStatus::Unpaid;
+    o.fulfillStatus = OrderFulfillStatus::PendingPay;
+    o.afterSaleInfo = "";
+    o.remark = utils::readLine("订单备注（可直接回车跳过）：");
+    orders_.push_back(o);
+    Order& saved = orders_.back();   // 引用容器内副本，后续修改需作用于它
+    std::cout << "下单成功！订单号：" << saved.orderId << "，金额："
+              << utils::formatPrice(saved.amount) << " 元（待付款）" << std::endl;
+    // 是否立即支付（状态机：待付款 → 待发货）
+    std::cout << "是否立即支付？1 立即支付  2 稍后支付" << std::endl;
+    int c = utils::readInt("请选择：", 1, 2);
+    if (c == 1) {
+        saved.payStatus = PayStatus::Paid;
+        saved.fulfillStatus = OrderFulfillStatus::PendingShip;
+        p->status = ProductStatus::Sold;   // 商品联动：已售出
+        p->salesCount += 1;                // 销量 +1
+        std::cout << "支付成功！订单进入「待发货」状态。" << std::endl;
+    }
+    saveAll();
+    utils::pause();
+}
+
+void TradeSystem::payOrder() {
+    utils::printTitle("订单支付确认（待付款 → 待发货）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可确认支付。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入待付款订单ID（0 返回）：");
+    if (id == "0") return;
+    Order* o = findOrder(id);
+    if (!o || o->fulfillStatus != OrderFulfillStatus::PendingPay) {
+        std::cout << "订单不存在或不在待付款状态。" << std::endl;
+        utils::pause();
+        return;
+    }
+    o->payStatus = PayStatus::Paid;
+    o->fulfillStatus = OrderFulfillStatus::PendingShip;
+    Product* p = findProduct(o->productId);
+    if (p) {
+        p->status = ProductStatus::Sold;   // 商品联动：已售出
+        p->salesCount += 1;
+    }
+    saveAll();
+    std::cout << "订单 " << id << " 已确认支付，进入「待发货」；关联商品已售出。" << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::shipOrder() {
+    utils::printTitle("发货确认（待发货 → 已完成）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可确认发货。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入待发货订单ID（0 返回）：");
+    if (id == "0") return;
+    Order* o = findOrder(id);
+    if (!o || o->fulfillStatus != OrderFulfillStatus::PendingShip) {
+        std::cout << "订单不存在或不在待发货状态。" << std::endl;
+        utils::pause();
+        return;
+    }
+    o->fulfillStatus = OrderFulfillStatus::Done;
+    saveAll();
+    std::cout << "订单 " << id << " 已确认发货，状态更新为「已完成」。" << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::requestAfterSale() {
+    utils::printTitle("交易售后申请");
+    if (!hasPermission(Role::Student)) {
+        std::cout << "权限不足：仅学生用户可发起售后。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入订单ID（0 返回）：");
+    if (id == "0") return;
+    Order* o = findOrder(id);
+    if (!o || o->buyerId != currentUser_->accountId) {
+        std::cout << "订单不存在或不是您的订单。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (o->fulfillStatus != OrderFulfillStatus::Done) {
+        std::cout << "仅「已完成」订单可申请售后（当前：" << fulfillStatusToZh(o->fulfillStatus)
+                  << "）。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string reason = utils::readLine("请描述售后原因：");
+    o->fulfillStatus = OrderFulfillStatus::AfterSale;
+    o->afterSaleInfo = "售后申请：" + reason + "（" + utils::nowTime() + "）";
+    saveAll();
+    std::cout << "售后申请已提交，订单进入「售后中」，等待平台处理。" << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::processAfterSale() {
+    utils::printTitle("售后响应与处理（售后中 → 已完成）");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可处理售后。" << std::endl;
+        utils::pause();
+        return;
+    }
+    bool any = false;
+    for (const auto& o : orders_) {
+        if (o.fulfillStatus == OrderFulfillStatus::AfterSale) {
+            any = true;
+            std::cout << o.orderId << " | 商品=" << o.productId << " | 买家=" << o.buyerName
+                      << " | " << utils::formatPrice(o.amount) << std::endl;
+            if (!o.afterSaleInfo.empty()) {
+                std::cout << "  售后信息：" << o.afterSaleInfo << std::endl;
+            }
+        }
+    }
+    if (!any) {
+        std::cout << "（没有售后中订单）" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要处理的售后订单ID（0 返回）：");
+    if (id == "0") return;
+    Order* o = findOrder(id);
+    if (!o || o->fulfillStatus != OrderFulfillStatus::AfterSale) {
+        std::cout << "订单不存在或不在售后中状态。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string result = utils::readLine("填写处理结果（如：同意退款/换货/维修）：");
+    o->afterSaleInfo += "\n处理结果：" + result + "（" + utils::nowTime() + "）";
+    o->fulfillStatus = OrderFulfillStatus::Done;
+    saveAll();
+    std::cout << "售后已处理完成，订单恢复为「已完成」。处理结果：" << result << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::offShelfMyProduct() {
+    utils::printTitle("下架我的商品");
+    if (!currentUser_ || currentUser_->role != Role::Student) {
+        std::cout << "权限不足：仅学生用户可下架自己发布的商品。" << std::endl;
+        utils::pause();
+        return;
+    }
+    bool any = false;
+    for (const auto& p : products_) {
+        if (p.publisherId == currentUser_->accountId &&
+            (p.status == ProductStatus::OnSale || p.status == ProductStatus::Pending)) {
+            any = true;
+            std::cout << p.productId << " | " << p.name << " | " << utils::formatPrice(p.price)
+                      << " | " << productStatusToZh(p.status) << std::endl;
+        }
+    }
+    if (!any) {
+        std::cout << "（您没有可下架的在售/待审核商品）" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要下架的商品编号（0 返回）：");
+    if (id == "0") return;
+    Product* p = findProduct(id);
+    if (!p || p->publisherId != currentUser_->accountId) {
+        std::cout << "商品不存在或不是您发布的。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (p->status == ProductStatus::Sold) {
+        std::cout << "已售出商品不可下架。" << std::endl;
+        utils::pause();
+        return;
+    }
+    p->status = ProductStatus::OffShelf;
+    saveAll();
+    std::cout << "商品 " << id << " 已下架。" << std::endl;
+    utils::pause();
+}
+
 // ==================== V1.2：信息修改（先定位 → 展示 → 编辑） ====================
 
 void TradeSystem::updateUser() {
@@ -1532,9 +1812,145 @@ static void notImplemented(const std::string& feature) {
     utils::pause();
 }
 
-void TradeSystem::manageCategory()          { notImplemented("分类管理"); }
-void TradeSystem::editPlatformConfig()      { notImplemented("平台规则配置"); }
-void TradeSystem::publishAnnouncement()     { notImplemented("公告发布"); }
+void TradeSystem::manageCategory() {
+    utils::printTitle("商品分类管理");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可管理分类。" << std::endl;
+        utils::pause();
+        return;
+    }
+    for (;;) {
+        std::cout << "当前分类（名称 | 说明 | 状态）：" << std::endl;
+        for (const auto& c : categories_) {
+            std::cout << "  " << c.name << " | " << c.description << " | "
+                      << (c.enabled ? "启用" : "停用") << std::endl;
+        }
+        std::cout << "操作：1 新增分类  2 修改分类说明  3 启停用分类  0 返回" << std::endl;
+        int c = utils::readInt("请选择：", 0, 3);
+        if (c == 0) break;
+        if (c == 1) {
+            std::string name = utils::readLine("分类名（英文标识，如 digital）：");
+            if (name.empty()) { std::cout << "分类名不能为空。" << std::endl; continue; }
+            bool exists = false;
+            for (const auto& x : categories_) if (x.name == name) exists = true;
+            if (exists) { std::cout << "分类已存在。" << std::endl; continue; }
+            std::string desc = utils::readLine("分类说明：");
+            categories_.push_back({name, desc, true});
+            saveAll();
+            std::cout << "已新增分类 " << name << "。" << std::endl;
+        } else if (c == 2) {
+            std::string name = utils::readLine("输入要修改的分类名：");
+            for (auto& x : categories_) {
+                if (x.name == name) {
+                    x.description = utils::readLine("新说明：");
+                    saveAll();
+                    std::cout << "已更新。" << std::endl;
+                    break;
+                }
+            }
+        } else if (c == 3) {
+            std::string name = utils::readLine("输入要启停用的分类名：");
+            for (auto& x : categories_) {
+                if (x.name == name) {
+                    x.enabled = !x.enabled;
+                    saveAll();
+                    std::cout << "分类 " << name << " 已"
+                              << (x.enabled ? "启用" : "停用") << "。" << std::endl;
+                    break;
+                }
+            }
+        }
+    }
+    utils::pause();
+}
+
+void TradeSystem::editPlatformConfig() {
+    utils::printTitle("平台基础规则配置");
+    if (!hasPermission(Role::Operator)) {
+        std::cout << "权限不足：仅平台运营与系统管理员可配置平台规则。" << std::endl;
+        utils::pause();
+        return;
+    }
+    for (;;) {
+        std::cout << "当前配置：" << std::endl;
+        std::cout << "  标价下限：" << utils::formatPrice(config_.minPrice) << " 元" << std::endl;
+        std::cout << "  标价上限：" << utils::formatPrice(config_.maxPrice) << " 元" << std::endl;
+        std::cout << "  发布规范：" << config_.publishRules << std::endl;
+        std::cout << "  禁售词库：" << config_.bannedWords.size() << " 个" << std::endl;
+        std::cout << "操作：1 修改标价上限  2 修改标价下限  3 修改发布规范  4 管理禁售词库  0 返回"
+                  << std::endl;
+        int c = utils::readInt("请选择：", 0, 4);
+        if (c == 0) break;
+        if (c == 1) {
+            double v = utils::readDouble("新标价上限：", 0.0, 1000000.0);
+            if (v < config_.minPrice) {
+                std::cout << "上限不能低于下限。" << std::endl;
+            } else {
+                config_.maxPrice = v;
+                saveAll();
+                std::cout << "已更新。" << std::endl;
+            }
+        } else if (c == 2) {
+            double v = utils::readDouble("新标价下限：", 0.0, 1000000.0);
+            if (v > config_.maxPrice) {
+                std::cout << "下限不能高于上限。" << std::endl;
+            } else {
+                config_.minPrice = v;
+                saveAll();
+                std::cout << "已更新。" << std::endl;
+            }
+        } else if (c == 3) {
+            config_.publishRules = utils::readLine("新发布规范：");
+            saveAll();
+            std::cout << "已更新。" << std::endl;
+        } else if (c == 4) {
+            std::cout << "当前禁售词：" << std::endl;
+            for (const auto& w : config_.bannedWords) std::cout << "  " << w << std::endl;
+            std::cout << "操作：1 新增词  2 删除词  0 返回" << std::endl;
+            int s = utils::readInt("请选择：", 0, 2);
+            if (s == 1) {
+                std::string w = utils::readLine("新增禁售词：");
+                if (!w.empty()) config_.bannedWords.push_back(w);
+                saveAll();
+            } else if (s == 2) {
+                std::string w = utils::readLine("要删除的禁售词：");
+                config_.bannedWords.erase(
+                    std::remove(config_.bannedWords.begin(), config_.bannedWords.end(), w),
+                    config_.bannedWords.end());
+                saveAll();
+            }
+        }
+    }
+    utils::pause();
+}
+
+void TradeSystem::publishAnnouncement() {
+    utils::printTitle("系统公告发布");
+    if (!hasPermission(Role::Admin)) {
+        std::cout << "权限不足：仅系统管理员可发布公告。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string title = utils::readLine("公告标题：");
+    if (title.empty()) {
+        std::cout << "标题不能为空。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string content = utils::readLine("公告内容：");
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "A%04zu", announcements_.size() + 1);
+    Announcement a;
+    a.id = buf;
+    a.title = title;
+    a.content = content;
+    a.publishTime = utils::nowTime();
+    a.publisher = currentUser_ ? currentUser_->accountId : "";
+    announcements_.push_back(a);
+    saveAll();
+    std::cout << "公告 [" << a.id << "] 已发布。" << std::endl;
+    utils::pause();
+}
 void TradeSystem::listAnnouncements() const {
     if (announcements_.empty()) {
         std::cout << "（暂无公告）" << std::endl;

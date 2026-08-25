@@ -1,0 +1,195 @@
+{
+  "description": "V1.3 用例：业务闭环（发布→审核→购买→支付→发货→售后）、分类/规则/公告",
+  "cases": [
+    {
+      "name": "student_publish_pending",
+      "input": "\n2023001001\n123456\n\n4\nP2026100\n自用自行车\n4\n2\n200.00\n2026-08-10 09:00\n九成新通勤车\n0\n\n0\n\n",
+      "expect_contains": [
+        "商品录入完成，共 1 条，已保存。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": [
+          "P2026100|2023001001|张三|自用自行车|sports|nine|200|2026-08-10 09:00|pending|"
+        ]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "review_approve_product",
+      "input": "\nop0001\nop123456\n\n3\nP2026100\n1\n\n0\n\n",
+      "expect_contains": [
+        "商品审核",
+        "待审核商品",
+        "自用自行车",
+        "已审核通过并上架。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": [
+          "P2026100|2023001001|张三|自用自行车|sports|nine|200|2026-08-10 09:00|onsale|"
+        ]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026100|2023001001|张三|自用自行车|sports|nine|200|2026-08-10 09:00|pending|0|九成新\n"
+      }
+    },
+    {
+      "name": "review_reject_product",
+      "input": "\nop0001\nop123456\n\n3\nP2026101\n2\nCONFIRM\n\n0\n\n",
+      "expect_contains": [
+        "已驳回删除。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_not_contains": ["P2026101"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026101|2023001001|张三|问题商品|other|eight|10|2026-08-10 09:00|pending|0|\n"
+      }
+    },
+    {
+      "name": "student_buy_pay_ship_flow",
+      "input": "\n2023002001\n654321\n\n9\nP2026001\n\n1\n\n\n0\nop0001\nop123456\n\n7\nO0001\n\n\n0\n\n",
+      "expect_contains": [
+        "购买商品（下单）",
+        "下单成功！订单号：O0001",
+        "支付成功！订单进入「待发货」状态。",
+        "发货确认",
+        "状态更新为「已完成」。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": [
+          "P2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|sold|4|"
+        ]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|onsale|3|九成新\n",
+        "orders.txt": "orderId|productId|buyerId|buyerName|orderTime|amount|payStatus|fulfillStatus|afterSaleInfo|remark\n"
+      }
+    },
+    {
+      "name": "buy_rejected_not_onsale",
+      "input": "\n2023002001\n654321\n\n9\nP2026002\n\n0\n\n",
+      "expect_contains": [
+        "该商品当前状态为「待审核」，不可购买。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026002|2023001001|张三|待审耳机|digital|nine|99|2026-08-02 10:00|pending|0|\n"
+      }
+    },
+    {
+      "name": "buy_own_product_rejected",
+      "input": "\n2023001001\n123456\n\n9\nP2026001\n\n0\n\n",
+      "expect_contains": [
+        "不能购买自己发布的商品。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|onsale|3|九成新\n"
+      }
+    },
+    {
+      "name": "after_sale_full_flow",
+      "input": "\n2023002001\n654321\n\n10\nO2026001\n键盘失灵\n\n\n0\nop0001\nop123456\n\n8\nO2026001\n同意退款50元\n\n\n0\n\n",
+      "expect_contains": [
+        "交易售后申请",
+        "售后申请已提交",
+        "售后响应与处理",
+        "售后已处理完成",
+        "同意退款50元"
+      ],
+      "post_check": {
+        "file": "test/data/orders.txt",
+        "expect_contains": [
+          "O2026001|P2026001|2023002001|李四|2026-08-02 14:00|25.5|paid|done|售后申请：键盘失灵"
+        ]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|sold|3|九成新\n",
+        "orders.txt": "orderId|productId|buyerId|buyerName|orderTime|amount|payStatus|fulfillStatus|afterSaleInfo|remark\nO2026001|P2026001|2023002001|李四|2026-08-02 14:00|25.5|paid|done||自提\n"
+      }
+    },
+    {
+      "name": "after_sale_only_done",
+      "input": "\n2023002001\n654321\n\n10\nO2026002\n\n0\n\n",
+      "expect_contains": [
+        "仅「已完成」订单可申请售后"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|sold|3|九成新\n",
+        "orders.txt": "orderId|productId|buyerId|buyerName|orderTime|amount|payStatus|fulfillStatus|afterSaleInfo|remark\nO2026002|P2026001|2023002001|李四|2026-08-02 14:00|25.5|paid|pendingpay||\n"
+      }
+    },
+    {
+      "name": "student_offshelf_own",
+      "input": "\n2023001001\n123456\n\n6\nP2026001\n\n0\n\n",
+      "expect_contains": [
+        "下架我的商品",
+        "商品 P2026001 已下架。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": ["P2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|offshelf|"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|onsale|3|九成新\n"
+      }
+    },
+    {
+      "name": "manage_category_add",
+      "input": "\nop0001\nop123456\n\n9\n1\n乐器\n乐器类目\n0\n\n0\n\n",
+      "expect_contains": [
+        "商品分类管理",
+        "已新增分类 乐器。"
+      ],
+      "post_check": {
+        "file": "test/data/categories.txt",
+        "expect_contains": ["乐器|乐器类目|1"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "edit_platform_config",
+      "input": "\nop0001\nop123456\n\n10\n1\n8000\n0\n\n0\n\n",
+      "expect_contains": [
+        "平台基础规则配置",
+        "已更新。"
+      ],
+      "post_check": {
+        "file": "test/data/config.txt",
+        "expect_contains": ["8000|0|"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "publish_announcement",
+      "input": "\nadmin\nadmin123\n\n9\n平台交易规则更新\n禁止销售违规物品，违者封号。\n\n0\n\n",
+      "expect_contains": [
+        "系统公告发布",
+        "公告 [A0001] 已发布。"
+      ],
+      "post_check": {
+        "file": "test/data/announcements.txt",
+        "expect_contains": ["A0001|平台交易规则更新|禁止销售违规物品"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    }
+  ]
+}
