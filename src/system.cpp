@@ -1756,12 +1756,17 @@ void TradeSystem::statDailyWeeklyDistribution() {
     for (const auto& o : orders_) {
         int h = 0, wd = 0;
         std::sscanf(o.orderTime.c_str(), "%*d-%*d-%*d %d:%*d", &h);
-        // 用订单时间算出星期几（简化：以固定基准日推算，仅用于分布展示）
+        // 用订单时间算出星期几（简化：仅用于分布展示）
         int y = 0, mo = 0, d = 0;
         std::sscanf(o.orderTime.c_str(), "%d-%d-%d", &y, &mo, &d);
+        if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) {
+            continue; // 非法日期跳过，避免 mktime 异常
+        }
         std::tm tm{}; tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = d;
         std::time_t tt = std::mktime(&tm);
+        if (tt == static_cast<std::time_t>(-1)) continue; // mktime 失败
         std::tm* lt = std::localtime(&tt);
+        if (!lt) continue; // localtime 失败
         wd = lt->tm_wday == 0 ? 7 : lt->tm_wday; // 周日记为7
         ++hourly[h];
         ++weekly[wd];
@@ -1807,11 +1812,7 @@ void TradeSystem::statUserActivity() {
     utils::pause();
 }
 
-// ==================== 占位实现（后续版本填充） ====================
-static void notImplemented(const std::string& feature) {
-    std::cout << "【" << feature << "】功能将在后续版本实现（见 DSH.md §12 版本规划）。" << std::endl;
-    utils::pause();
-}
+// ==================== 分类 / 规则 / 公告 ====================
 
 void TradeSystem::manageCategory() {
     utils::printTitle("商品分类管理");

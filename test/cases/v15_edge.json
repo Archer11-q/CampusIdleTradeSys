@@ -1,0 +1,149 @@
+{
+  "description": "V1.5 边界用例：空数据、边界值、极端输入、稳定性（无死循环/崩溃）",
+  "cases": [
+    {
+      "name": "empty_data_top10",
+      "input": "\nadmin\nadmin123\n\n6\n3\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "热销商品 TOP10",
+        "暂无商品数据。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "empty_data_stats",
+      "input": "\nadmin\nadmin123\n\n7\n1\n\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "指定时间段统计",
+        "订单总量：0",
+        "交易总额（已支付）：0.00 元"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "empty_data_activity",
+      "input": "\nadmin\nadmin123\n\n7\n4\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "用户交易活跃度分析",
+        "（无订单数据）"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "zero_price_product",
+      "input": "\nop0001\nop123456\n\n1\nP2026300\n赠品水杯\n3\n1\n0\n2026-08-01 10:00\n免费赠品\n2023001001\n0\n\n0\n\n",
+      "expect_contains": [
+        "商品录入完成，共 1 条，已保存。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": ["P2026300|2023001001|张三|赠品水杯|daily|brandnew|0|"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "max_price_boundary",
+      "input": "\nop0001\nop123456\n\n1\nP2026301\n高价商品测试\n1\n1\n5000\n2026-08-01 10:00\n\n2023001001\n0\n\n0\n\n",
+      "expect_contains": [
+        "商品录入完成，共 1 条，已保存。"
+      ],
+      "post_check": {
+        "file": "test/data/products.txt",
+        "expect_contains": ["P2026301|2023001001|张三|高价商品测试|digital|brandnew|5000|"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "text_input_where_number",
+      "input": "\nadmin\nadmin123\n\n6\nabc\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "输入无效，请输入 0~10 之间的整数"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "huge_number_menu",
+      "input": "\nadmin\nadmin123\n\n999\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "输入无效，请输入 0~10 之间的整数"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "delete_last_record",
+      "input": "\nop0001\nop123456\n\n5\nP2026001\nCONFIRM\n\n\n0\nadmin\nadmin123\n\n6\n3\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "商品及其关联订单已删除。",
+        "热销商品 TOP10",
+        "暂无商品数据。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|onsale|3|九成新\n",
+        "orders.txt": "orderId|productId|buyerId|buyerName|orderTime|amount|payStatus|fulfillStatus|afterSaleInfo|remark\nO2026001|P2026001|2023002001|李四|2026-08-02 14:00|25.5|paid|done||自提\n"
+      }
+    },
+    {
+      "name": "fuzzy_query_empty_result",
+      "input": "\n2023001001\n123456\n\n2\n2\n绝对不存在xyz\n0\n\n0\n\n",
+      "expect_contains": [
+        "未找到符合条件的商品。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|onsale|3|九成新\n"
+      }
+    },
+    {
+      "name": "login_lockout_still_works",
+      "input": "\nadmin\nwrong\n\nbad\nx\n\nbad\nx\n\nbad\nx\n\nbad\nx\n\nadmin\nadmin123\n\n0\n\n",
+      "expect_contains": [
+        "连续登录失败超过 3 次，程序退出。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "delete_user_cleanup",
+      "input": "\nadmin\nadmin123\n\n2\n2023002001\nCONFIRM\n\n\n1\n2023002002\n王五\n111111\n1\n\n\n0\n\n0\n\n",
+      "expect_contains": [
+        "用户及其名下商品、订单已删除。",
+        "用户录入完成，共 1 条，已保存。"
+      ],
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n"
+      }
+    },
+    {
+      "name": "report_after_cleanup",
+      "input": "\nop0001\nop123456\n\n12\n\n0\n\n",
+      "expect_contains": [
+        "已导出 3 份报表"
+      ],
+      "post_check": {
+        "file": "reports/unfinished_orders.txt",
+        "expect_contains": ["（所有订单均已完成）"]
+      },
+      "fixtures": {
+        "users.txt": "accountId|name|password|role|phone|email|registerTime|active|creditScore\n2023001001|张三|123456|student|13800000001|zs@stu.edu.cn|2026-08-01 09:00|1|5\nop0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-01 09:00|1|5\nadmin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-01 09:00|1|5\n2023002001|李四|654321|student|13800000002|ls@stu.edu.cn|2026-08-01 09:00|1|5\n",
+        "products.txt": "productId|publisherId|publisherName|name|category|condition|price|publishTime|status|salesCount|remark\nP2026001|2023001001|张三|高等数学教材|books|eight|25.5|2026-08-01 10:00|sold|3|九成新\n",
+        "orders.txt": "orderId|productId|buyerId|buyerName|orderTime|amount|payStatus|fulfillStatus|afterSaleInfo|remark\nO2026001|P2026001|2023002001|李四|2026-08-02 14:00|25.5|paid|done||自提\n"
+      }
+    }
+  ]
+}
