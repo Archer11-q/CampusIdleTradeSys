@@ -67,6 +67,12 @@ def run_one(exe, case):
             p = os.path.join(TEST_DATA_DIR, name)
             if os.path.isfile(p):
                 os.remove(p)
+    os.makedirs(TEST_DATA_DIR, exist_ok=True)
+
+    # 写入预置数据文件（fixtures），用于查询类用例构造数据
+    for fname, content in case.get("fixtures", {}).items():
+        with open(os.path.join(TEST_DATA_DIR, fname), "w", encoding="utf-8") as fh:
+            fh.write(content)
 
     input_seq = case.get("input", "")
     timeout = case.get("timeout", 20)

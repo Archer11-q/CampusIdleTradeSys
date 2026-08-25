@@ -40,17 +40,18 @@ static void printStudentMenu() {
 
 static void printOperatorMenu() {
     utils::printMenuHeader("平台运营商户");
-    std::cout << " 1  商品录入" << std::endl;
-    std::cout << " 2  商品审核" << std::endl;
-    std::cout << " 3  商品修改" << std::endl;
-    std::cout << " 4  商品下架/删除" << std::endl;
-    std::cout << " 5  订单审核/状态更新" << std::endl;
-    std::cout << " 6  发货确认" << std::endl;
-    std::cout << " 7  售后响应与处理" << std::endl;
-    std::cout << " 8  商品分类管理" << std::endl;
-    std::cout << " 9  价格规则/发布规范配置" << std::endl;
-    std::cout << "10  交易数据统计" << std::endl;
-    std::cout << "11  报表导出" << std::endl;
+    std::cout << " 1  商品录入（批量）" << std::endl;
+    std::cout << " 2  订单录入（批量）" << std::endl;
+    std::cout << " 3  商品审核" << std::endl;
+    std::cout << " 4  商品修改" << std::endl;
+    std::cout << " 5  商品下架/删除" << std::endl;
+    std::cout << " 6  订单审核/状态更新" << std::endl;
+    std::cout << " 7  发货确认" << std::endl;
+    std::cout << " 8  售后响应与处理" << std::endl;
+    std::cout << " 9  商品分类管理" << std::endl;
+    std::cout << "10  价格规则/发布规范配置" << std::endl;
+    std::cout << "11  交易数据统计" << std::endl;
+    std::cout << "12  报表导出" << std::endl;
     std::cout << " 0  退出登录" << std::endl;
     utils::printDivider();
 }
@@ -100,20 +101,52 @@ static void runStudentMenu(TradeSystem& sys) {
 static void runOperatorMenu(TradeSystem& sys) {
     for (;;) {
         printOperatorMenu();
-        int choice = utils::readInt("请选择操作：", 0, 11);
+        int choice = utils::readInt("请选择操作：", 0, 12);
         switch (choice) {
             case 0: sys.logout(); return;
             case 1: sys.addProduct(); break;
-            case 2: sys.updateProduct(); break;         // 审核复用修改（V1.3 细化）
-            case 3: sys.updateProduct(); break;
-            case 4: sys.deleteProduct(); break;
-            case 5: sys.updateOrder(); break;
-            case 6: sys.updateOrder(); break;           // 发货确认复用修改（V1.3 细化）
-            case 7: sys.updateOrder(); break;           // 售后处理复用修改（V1.3 细化）
-            case 8: sys.manageCategory(); break;
-            case 9: sys.editPlatformConfig(); break;
-            case 10: sys.statByTimeRange(); break;
-            case 11: sys.exportReport(); break;
+            case 2: sys.addOrder(); break;
+            case 3: sys.updateProduct(); break;         // 审核复用修改（V1.3 细化）
+            case 4: sys.updateProduct(); break;
+            case 5: sys.deleteProduct(); break;
+            case 6: sys.updateOrder(); break;
+            case 7: sys.updateOrder(); break;           // 发货确认复用修改（V1.3 细化）
+            case 8: sys.updateOrder(); break;           // 售后处理复用修改（V1.3 细化）
+            case 9: sys.manageCategory(); break;
+            case 10: sys.editPlatformConfig(); break;
+            case 11: sys.statByTimeRange(); break;
+            case 12: sys.exportReport(); break;
+            default: break;
+        }
+        utils::pause();
+    }
+}
+
+// ==================== 管理员：数据监控子菜单（含专项查询） ====================
+static void runAdminMonitor(TradeSystem& sys) {
+    for (;;) {
+        utils::printMenuHeader("全局数据监控 / 专项查询");
+        std::cout << " 1  完整展示所有商品" << std::endl;
+        std::cout << " 2  完整展示全部交易订单" << std::endl;
+        std::cout << " 3  热销商品 TOP10" << std::endl;
+        std::cout << " 4  待审核商品查询" << std::endl;
+        std::cout << " 5  未支付订单查询" << std::endl;
+        std::cout << " 6  已下架闲置商品查询" << std::endl;
+        std::cout << " 7  售后中订单筛选" << std::endl;
+        std::cout << " 8  用户信息查询" << std::endl;
+        std::cout << " 0  返回上级菜单" << std::endl;
+        utils::printDivider();
+        int choice = utils::readInt("请选择操作：", 0, 8);
+        switch (choice) {
+            case 0: return;
+            case 1: sys.showAllProducts(); break;
+            case 2: sys.showAllOrders(); break;
+            case 3: sys.queryTop10Hot(); break;
+            case 4: sys.queryPendingProducts(); break;
+            case 5: sys.queryUnpaidOrders(); break;
+            case 6: sys.queryOffShelfProducts(); break;
+            case 7: sys.queryAfterSaleOrders(); break;
+            case 8: sys.queryUser(); break;
             default: break;
         }
         utils::pause();
@@ -132,7 +165,7 @@ static void runAdminMenu(TradeSystem& sys) {
             case 3: sys.updateUser(); break;
             case 4: sys.updateUser(); break;            // 商户审核复用修改（V1.3 细化）
             case 5: sys.manageCategory(); break;        // 权限管理 V1.3 细化
-            case 6: sys.showAllProducts(); break;       // 全局数据监控 V1.2 细化
+            case 6: runAdminMonitor(sys); break;        // 全局数据监控 + 专项查询
             case 7: sys.statByTimeRange(); break;
             case 8: sys.statCategoryShare(); break;
             case 9: sys.publishAnnouncement(); break;

@@ -13,7 +13,7 @@
     },
     {
       "name": "admin_login_menu",
-      "input": "\nadmin\nadmin123\n\n6\n\n0\n\n",
+      "input": "\nadmin\nadmin123\n\n6\n1\n\n0\n\n0\n\n",
       "expect_contains": [
         "登录成功！欢迎 管理员（系统管理员）",
         "系统管理员",
@@ -36,11 +36,11 @@
     },
     {
       "name": "operator_login_placeholder",
-      "input": "\nop0001\nop123456\n\n1\n\n0\n\n",
+      "input": "\nop0001\nop123456\n\n9\n\n0\n\n",
       "expect_contains": [
         "登录成功！欢迎 运营小张（平台运营）",
         "平台运营商户",
-        "【商品录入】功能将在后续版本实现"
+        "【分类管理】功能将在后续版本实现"
       ],
       "expect_not_contains": ["账号或密码错误"]
     },

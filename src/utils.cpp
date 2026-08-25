@@ -170,6 +170,23 @@ double readDouble(const std::string& prompt, double min, double max) {
     }
 }
 
+double readDoubleOrDefault(const std::string& prompt, double min, double max,
+                           double defaultValue) {
+    for (;;) {
+        std::string line = readLine(prompt);
+        if (line.empty()) return defaultValue;
+        std::istringstream iss(line);
+        double v = 0.0;
+        char extra = 0;
+        if (iss >> v && !(iss >> extra) && v >= min && v <= max) {
+            return v;
+        }
+        std::cout << "输入无效，请输入 " << utils::formatPrice(min) << "~"
+                  << utils::formatPrice(max) << " 之间的数值（回车使用默认值 "
+                  << utils::formatPrice(defaultValue) << "）：" << std::endl;
+    }
+}
+
 bool readConfirm(const std::string& prompt, const std::string& keyword) {
     std::string line = readLine(prompt);
     return toLower(trim(line)) == toLower(keyword);

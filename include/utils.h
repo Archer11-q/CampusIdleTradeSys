@@ -37,6 +37,8 @@ std::string readLine(const std::string& prompt);
 int readInt(const std::string& prompt, int min, int max);
 // 读取浮点数，范围 [min,max]，失败自动重输
 double readDouble(const std::string& prompt, double min, double max);
+// 读取浮点数：直接回车返回 defaultValue，其余同 readDouble
+double readDoubleOrDefault(const std::string& prompt, double min, double max, double defaultValue);
 // 读取确认：输入指定关键字返回 true（提示语自定义，默认 CONFIRM）
 bool readConfirm(const std::string& prompt, const std::string& keyword);
 // 按任意键继续
