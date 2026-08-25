@@ -1,0 +1,194 @@
+//
+// main.cpp - 程序入口
+// 控制台循环菜单模式（DSH.md §6）：欢迎页 -> 登录 -> 角色主菜单 -> 循环
+//
+#include <iostream>
+
+#include "config.h"
+#include "system.h"
+#include "utils.h"
+
+// ==================== 菜单打印 ====================
+static void printWelcome() {
+    utils::printMenuHeader(cfg::kProjectName + "  " + cfg::kVersion);
+    std::cout << cfg::kCompetition << std::endl;
+    utils::printDivider();
+    std::cout << "提示：内置测试账号" << std::endl;
+    std::cout << "  学生：2023001001 / 123456" << std::endl;
+    std::cout << "  运营：op0001 / op123456" << std::endl;
+    std::cout << "  管理员：admin / admin123" << std::endl;
+    utils::printDivider();
+}
+
+static void printStudentMenu() {
+    utils::printMenuHeader("普通学生用户");
+    std::cout << " 1  浏览全部商品" << std::endl;
+    std::cout << " 2  按分类/关键词检索商品" << std::endl;
+    std::cout << " 3  查看商品详情" << std::endl;
+    std::cout << " 4  发布闲置商品" << std::endl;
+    std::cout << " 5  编辑我的商品" << std::endl;
+    std::cout << " 6  下架我的商品" << std::endl;
+    std::cout << " 7  我的订单查询" << std::endl;
+    std::cout << " 8  订单进度跟踪" << std::endl;
+    std::cout << " 9  申请售后" << std::endl;
+    std::cout << "10  修改个人资料" << std::endl;
+    std::cout << "11  重置登录密码" << std::endl;
+    std::cout << "12  浏览平台公告" << std::endl;
+    std::cout << " 0  退出登录" << std::endl;
+    utils::printDivider();
+}
+
+static void printOperatorMenu() {
+    utils::printMenuHeader("平台运营商户");
+    std::cout << " 1  商品录入" << std::endl;
+    std::cout << " 2  商品审核" << std::endl;
+    std::cout << " 3  商品修改" << std::endl;
+    std::cout << " 4  商品下架/删除" << std::endl;
+    std::cout << " 5  订单审核/状态更新" << std::endl;
+    std::cout << " 6  发货确认" << std::endl;
+    std::cout << " 7  售后响应与处理" << std::endl;
+    std::cout << " 8  商品分类管理" << std::endl;
+    std::cout << " 9  价格规则/发布规范配置" << std::endl;
+    std::cout << "10  交易数据统计" << std::endl;
+    std::cout << "11  报表导出" << std::endl;
+    std::cout << " 0  退出登录" << std::endl;
+    utils::printDivider();
+}
+
+static void printAdminMenu() {
+    utils::printMenuHeader("系统管理员");
+    std::cout << " 1  新增用户账号" << std::endl;
+    std::cout << " 2  注销用户账号" << std::endl;
+    std::cout << " 3  重置账号密码" << std::endl;
+    std::cout << " 4  商户资质审核" << std::endl;
+    std::cout << " 5  运营账号权限管理" << std::endl;
+    std::cout << " 6  全局数据监控" << std::endl;
+    std::cout << " 7  年度/学期统计分析" << std::endl;
+    std::cout << " 8  品类占比/流转趋势分析" << std::endl;
+    std::cout << " 9  系统公告发布" << std::endl;
+    std::cout << "10  数据异常检查" << std::endl;
+    std::cout << " 0  退出登录" << std::endl;
+    utils::printDivider();
+}
+
+// ==================== 学生菜单分发 ====================
+static void runStudentMenu(TradeSystem& sys) {
+    for (;;) {
+        printStudentMenu();
+        int choice = utils::readInt("请选择操作：", 0, 12);
+        switch (choice) {
+            case 0: sys.logout(); return;
+            case 1: sys.showAllProducts(); break;
+            case 2: sys.queryProduct(); break;
+            case 3: sys.queryProduct(); break;          // 详情复用查询定位（V1.1 细化）
+            case 4: sys.addProduct(); break;
+            case 5: sys.updateProduct(); break;
+            case 6: sys.updateProduct(); break;         // 下架复用修改（V1.3 细化）
+            case 7: sys.queryOrder(); break;
+            case 8: sys.queryOrder(); break;            // 进度跟踪复用查询（V1.1 细化）
+            case 9: sys.updateOrder(); break;
+            case 10: sys.updateUser(); break;
+            case 11: std::cout << "【密码重置】将在后续版本提供交互式重置流程。" << std::endl; break;
+            case 12: sys.listAnnouncements(); break;
+            default: break;
+        }
+        utils::pause();
+    }
+}
+
+// ==================== 运营菜单分发 ====================
+static void runOperatorMenu(TradeSystem& sys) {
+    for (;;) {
+        printOperatorMenu();
+        int choice = utils::readInt("请选择操作：", 0, 11);
+        switch (choice) {
+            case 0: sys.logout(); return;
+            case 1: sys.addProduct(); break;
+            case 2: sys.updateProduct(); break;         // 审核复用修改（V1.3 细化）
+            case 3: sys.updateProduct(); break;
+            case 4: sys.deleteProduct(); break;
+            case 5: sys.updateOrder(); break;
+            case 6: sys.updateOrder(); break;           // 发货确认复用修改（V1.3 细化）
+            case 7: sys.updateOrder(); break;           // 售后处理复用修改（V1.3 细化）
+            case 8: sys.manageCategory(); break;
+            case 9: sys.editPlatformConfig(); break;
+            case 10: sys.statByTimeRange(); break;
+            case 11: sys.exportReport(); break;
+            default: break;
+        }
+        utils::pause();
+    }
+}
+
+// ==================== 管理员菜单分发 ====================
+static void runAdminMenu(TradeSystem& sys) {
+    for (;;) {
+        printAdminMenu();
+        int choice = utils::readInt("请选择操作：", 0, 10);
+        switch (choice) {
+            case 0: sys.logout(); return;
+            case 1: sys.addUser(); break;
+            case 2: sys.deleteUser(); break;
+            case 3: sys.updateUser(); break;
+            case 4: sys.updateUser(); break;            // 商户审核复用修改（V1.3 细化）
+            case 5: sys.manageCategory(); break;        // 权限管理 V1.3 细化
+            case 6: sys.showAllProducts(); break;       // 全局数据监控 V1.2 细化
+            case 7: sys.statByTimeRange(); break;
+            case 8: sys.statCategoryShare(); break;
+            case 9: sys.publishAnnouncement(); break;
+            case 10: sys.checkDataAnomaly(); break;
+            default: break;
+        }
+        utils::pause();
+    }
+}
+
+// ==================== 登录流程 ====================
+// 返回 true 表示本次登录流程正常结束（可回到登录界面）；
+// 返回 false 表示连续登录失败超过次数上限，程序应退出。
+static bool runLogin(TradeSystem& sys) {
+    for (int attempt = 1; attempt <= cfg::kMaxLoginAttempts; ++attempt) {
+        utils::printMenuHeader("用户登录");
+        std::string id  = utils::readLine("账号：");
+        std::string pwd = utils::readLine("密码：");
+        if (sys.login(id, pwd)) {
+            std::cout << "登录成功！欢迎 " << sys.currentUser()->name << "（"
+                      << roleToZh(sys.currentUser()->role) << "）" << std::endl;
+            utils::pause();
+            switch (sys.currentUser()->role) {
+                case Role::Student:  runStudentMenu(sys);  break;
+                case Role::Operator: runOperatorMenu(sys); break;
+                case Role::Admin:    runAdminMenu(sys);    break;
+            }
+            return true; // 退出登录后回到登录界面
+        }
+        std::cout << "账号或密码错误（第 " << attempt << "/" << cfg::kMaxLoginAttempts
+                  << " 次）" << std::endl;
+        utils::pause();
+    }
+    std::cout << "连续登录失败超过 " << cfg::kMaxLoginAttempts << " 次，程序退出。" << std::endl;
+    return false;
+}
+
+// ==================== 主入口 ====================
+int main() {
+    utils::initConsole();
+
+    TradeSystem sys;
+    if (!sys.loadAll()) {
+        std::cout << "警告：部分数据文件加载失败，已使用空数据启动。" << std::endl;
+    }
+
+    printWelcome();
+    utils::pause();
+
+    bool running = true;
+    while (running) {
+        running = runLogin(sys);
+        if (running) {
+            std::cout << "已退出登录。" << std::endl;
+        }
+    }
+    std::cout << "程序已退出，感谢使用！" << std::endl;
+    return 0;
+}

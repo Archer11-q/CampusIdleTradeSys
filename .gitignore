@@ -1,0 +1,21 @@
+# —— 设计文档（不推送 GitHub）——
+docs/DSH.md
+
+# —— 构建产物 ——
+build/
+cmake-build-*/
+out/
+*.obj
+*.o
+*.exe
+*.dll
+
+# —— IDE ——
+.idea/
+.vscode/
+*.iml
+*.user
+
+# —— 系统文件 ——
+Thumbs.db
+.DS_Store
