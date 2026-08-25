@@ -1,6 +1,9 @@
 # —— 设计文档（不推送 GitHub）——
 docs/DSH.md
 
+# —— 测试运行时生成目录 ——
+test/data/
+
 # —— 构建产物 ——
 build/
 cmake-build-*/
