@@ -5,6 +5,7 @@
 #include "system.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -1910,8 +1911,11 @@ void TradeSystem::editPlatformConfig() {
             int s = utils::readInt("请选择：", 0, 2);
             if (s == 1) {
                 std::string w = utils::readLine("新增禁售词：");
-                if (!w.empty()) config_.bannedWords.push_back(w);
-                saveAll();
+                if (!w.empty()) {
+                    config_.bannedWords.push_back(w);
+                    saveAll();
+                    std::cout << "已新增禁售词：" << w << std::endl;
+                }
             } else if (s == 2) {
                 std::string w = utils::readLine("要删除的禁售词：");
                 config_.bannedWords.erase(
@@ -1963,7 +1967,56 @@ void TradeSystem::listAnnouncements() const {
         utils::printDivider();
     }
 }
-void TradeSystem::recommendSimilar(const std::string&) { notImplemented("相似商品推荐"); }
+void TradeSystem::recommendSimilar(const std::string& productId) {
+    utils::printTitle("智能相似商品推荐");
+    const Product* base = findProduct(productId);
+    if (!base) {
+        std::cout << "商品 " << productId << " 不存在。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::cout << "参考商品：" << base->productId << " " << base->name
+              << "（分类=" << categoryToZh(base->category) << "，标价="
+              << utils::formatPrice(base->price) << "）" << std::endl;
+    utils::printDivider();
+    // 相似度打分：同分类 +50，名称/备注关键词重合加分
+    struct Score { const Product* p; int score; };
+    std::vector<Score> ranked;
+    for (const auto& p : products_) {
+        if (p.productId == base->productId) continue;     // 排除自身
+        if (p.status != ProductStatus::OnSale) continue;  // 仅推荐在售商品
+        int score = 0;
+        if (p.category == base->category) score += 50;
+        // 名称关键词重合（按空格/中文切分简化为子串匹配）
+        if (utils::containsIgnoreCase(p.name, base->name) ||
+            utils::containsIgnoreCase(base->name, p.name)) {
+            score += 30;
+        }
+        // 价格接近（±30% 内）
+        if (base->price > 0 && std::abs(p.price - base->price) / base->price <= 0.3) {
+            score += 20;
+        }
+        if (score > 0) ranked.push_back({&p, score});
+    }
+    std::sort(ranked.begin(), ranked.end(), [](const Score& a, const Score& b) {
+        if (a.score != b.score) return a.score > b.score;
+        return a.p->productId < b.p->productId;
+    });
+    if (ranked.empty()) {
+        std::cout << "暂无相似商品推荐。" << std::endl;
+    } else {
+        int n = std::min(5, static_cast<int>(ranked.size()));
+        for (int i = 0; i < n; ++i) {
+            const Product& p = *ranked[i].p;
+            std::cout << (i + 1) << ". " << p.productId << " " << p.name
+                      << " | " << categoryToZh(p.category) << " | "
+                      << utils::formatPrice(p.price) << " | 相似度 " << ranked[i].score
+                      << " 分 | 发布人 " << p.publisherName << std::endl;
+        }
+    }
+    utils::pause();
+}
+
 bool TradeSystem::autoScreenIllegal(Product& p) {
     // 违规商品自动筛查（加分扩展）：检查名称与备注是否命中禁售词库
     for (const auto& w : config_.bannedWords) {
@@ -1973,6 +2026,152 @@ bool TradeSystem::autoScreenIllegal(Product& p) {
     }
     return false;
 }
-void TradeSystem::rateTransaction()         { notImplemented("交易口碑评分"); }
-void TradeSystem::filterByPriceRange()      { notImplemented("价格区间筛选"); }
-void TradeSystem::checkDataAnomaly()        { notImplemented("数据异常检查"); }
+
+void TradeSystem::rateTransaction() {
+    utils::printTitle("交易口碑评分");
+    if (!hasPermission(Role::Student)) {
+        std::cout << "权限不足：仅学生用户可评分。" << std::endl;
+        utils::pause();
+        return;
+    }
+    std::string id = utils::readLine("输入要评分的订单ID（0 返回）：");
+    if (id == "0") return;
+    Order* o = findOrder(id);
+    if (!o || o->buyerId != currentUser_->accountId) {
+        std::cout << "订单不存在或不是您的订单。" << std::endl;
+        utils::pause();
+        return;
+    }
+    if (o->fulfillStatus != OrderFulfillStatus::Done) {
+        std::cout << "仅「已完成」订单可评分（当前：" << fulfillStatusToZh(o->fulfillStatus)
+                  << "）。" << std::endl;
+        utils::pause();
+        return;
+    }
+    int score = utils::readInt("评分（1~5 星）：", 1, 5);
+    std::string comment = utils::readLine("评价内容（可直接回车跳过）：");
+    // 记录评价到订单备注（补录交易评价）
+    std::string rec = "口碑评价：" + std::to_string(score) + "星 " + comment + "（" +
+                      utils::nowTime() + "）";
+    if (!o->remark.empty()) o->remark += " | ";
+    o->remark += rec;
+    // 更新卖家（商品发布人）信用分：简单取历史评分均值
+    const Product* p = findProduct(o->productId);
+    double sellerScore = 5.0;
+    if (p) {
+        User* seller = findUser(p->publisherId);
+        if (seller) {
+            // 统计该卖家所有已完成订单中的评分
+            int totalScore = 0, cnt = 0;
+            for (const auto& x : orders_) {
+                if (x.productId != p->productId) continue;
+                if (x.remark.find("口碑评价：") == std::string::npos) continue;
+                size_t pos = x.remark.find("口碑评价：");
+                if (pos != std::string::npos) {
+                    char c = pos + 8 < x.remark.size() ? x.remark[pos + 8] : '0';
+                    if (c >= '1' && c <= '5') {
+                        totalScore += (c - '0');
+                        ++cnt;
+                    }
+                }
+            }
+            if (cnt > 0) {
+                seller->creditScore = static_cast<double>(totalScore) / cnt;
+                sellerScore = seller->creditScore;
+            }
+        }
+    }
+    saveAll();
+    std::cout << "评分成功！评价已记录，卖家信用分更新为 "
+              << utils::formatPrice(sellerScore) << "。" << std::endl;
+    std::cout << "评价内容：" << rec << std::endl;
+    utils::pause();
+}
+
+void TradeSystem::filterByPriceRange() {
+    utils::printTitle("按价格区间智能筛选");
+    double p1 = utils::readDouble("最低价：", config_.minPrice, config_.maxPrice);
+    double p2 = utils::readDouble("最高价：", p1, config_.maxPrice);
+    std::vector<const Product*> hits;
+    for (const auto& p : products_) {
+        if (p.status != ProductStatus::OnSale) continue;   // 仅筛选在售
+        if (p.price >= p1 && p.price <= p2) hits.push_back(&p);
+    }
+    if (hits.empty()) {
+        std::cout << "在 " << utils::formatPrice(p1) << "~" << utils::formatPrice(p2)
+                  << " 元区间内暂无在售商品。" << std::endl;
+    } else {
+        std::cout << "共 " << hits.size() << " 件在售商品在 "
+                  << utils::formatPrice(p1) << "~" << utils::formatPrice(p2) << " 元区间："
+                  << std::endl;
+        for (const auto* p : hits) {
+            std::cout << p->productId << " | " << p->name << " | " << categoryToZh(p->category)
+                      << " | " << utils::formatPrice(p->price) << " | 发布人 "
+                      << p->publisherName << std::endl;
+        }
+    }
+    utils::pause();
+}
+
+void TradeSystem::checkDataAnomaly() {
+    utils::printTitle("数据异常自动提示");
+    int issues = 0;
+
+    // 1. 编号冲突/重复（理论上加载已去重，双保险）
+    // 2. 商品编号格式异常（非 P 开头）
+    for (const auto& p : products_) {
+        if (p.productId.empty() || p.productId[0] != 'P') {
+            std::cout << "[异常] 商品编号格式异常：" << p.productId << std::endl;
+            ++issues;
+        }
+        // 价格异常：超出配置范围
+        if (p.price < config_.minPrice || p.price > config_.maxPrice) {
+            std::cout << "[异常] 商品 " << p.productId << " 价格 "
+                      << utils::formatPrice(p.price) << " 超出平台规则 ["
+                      << utils::formatPrice(config_.minPrice) << ", "
+                      << utils::formatPrice(config_.maxPrice) << "]" << std::endl;
+            ++issues;
+        }
+        // 价格异常：标价为 0 且在售
+        if (p.price == 0.0 && p.status == ProductStatus::OnSale) {
+            std::cout << "[提示] 商品 " << p.productId << " 标价为 0 元且在售，请核实。"
+                      << std::endl;
+            ++issues;
+        }
+    }
+    // 3. 订单金额与商品标价不一致（超过 ±50%）
+    for (const auto& o : orders_) {
+        const Product* p = findProduct(o.productId);
+        if (p && p->price > 0 && std::abs(o.amount - p->price) / p->price > 0.5) {
+            std::cout << "[异常] 订单 " << o.orderId << " 金额 " << utils::formatPrice(o.amount)
+                      << " 与商品标价 " << utils::formatPrice(p->price) << " 偏差过大。"
+                      << std::endl;
+            ++issues;
+        }
+        // 已支付但履约仍为待付款
+        if (o.payStatus == PayStatus::Paid &&
+            o.fulfillStatus == OrderFulfillStatus::PendingPay) {
+            std::cout << "[异常] 订单 " << o.orderId << " 已支付但履约状态仍为待付款。"
+                      << std::endl;
+            ++issues;
+        }
+    }
+    // 4. 用户账号格式异常（学生应为纯数字学号）
+    for (const auto& u : users_) {
+        if (u.role == Role::Student) {
+            bool digit = !u.accountId.empty();
+            for (char c : u.accountId) if (!std::isdigit(static_cast<unsigned char>(c))) digit = false;
+            if (!digit) {
+                std::cout << "[提示] 学生账号 " << u.accountId << " 非纯数字学号格式。"
+                          << std::endl;
+                ++issues;
+            }
+        }
+    }
+    if (issues == 0) {
+        std::cout << "未发现数据异常，系统数据健康。" << std::endl;
+    } else {
+        std::cout << "共发现 " << issues << " 处异常/提示，请及时处理。" << std::endl;
+    }
+    utils::pause();
+}

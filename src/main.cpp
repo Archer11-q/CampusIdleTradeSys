@@ -32,9 +32,12 @@ static void printStudentMenu() {
     std::cout << " 8  订单进度跟踪" << std::endl;
     std::cout << " 9  购买商品（下单）" << std::endl;
     std::cout << "10  申请售后" << std::endl;
-    std::cout << "11  修改个人资料" << std::endl;
-    std::cout << "12  重置登录密码" << std::endl;
-    std::cout << "13  浏览平台公告" << std::endl;
+    std::cout << "11  交易口碑评分" << std::endl;
+    std::cout << "12  价格区间智能筛选" << std::endl;
+    std::cout << "13  相似商品推荐" << std::endl;
+    std::cout << "14  修改个人资料" << std::endl;
+    std::cout << "15  重置登录密码" << std::endl;
+    std::cout << "16  浏览平台公告" << std::endl;
     std::cout << " 0  退出登录" << std::endl;
     utils::printDivider();
 }
@@ -129,7 +132,7 @@ static void runStatMenu(TradeSystem& sys) {
 static void runStudentMenu(TradeSystem& sys) {
     for (;;) {
         printStudentMenu();
-        int choice = utils::readInt("请选择操作：", 0, 13);
+        int choice = utils::readInt("请选择操作：", 0, 16);
         switch (choice) {
             case 0: sys.logout(); return;
             case 1: sys.showAllProducts(); break;
@@ -137,13 +140,21 @@ static void runStudentMenu(TradeSystem& sys) {
             case 3: sys.queryProduct(); break;          // 详情复用查询定位
             case 4: sys.addProduct(); break;
             case 5: sys.updateProduct(); break;
-            case 6: sys.offShelfMyProduct(); break;     // 下架我的商品（V1.3）
+            case 6: sys.offShelfMyProduct(); break;     // 下架我的商品
             case 7: sys.queryOrder(); break;
             case 8: sys.queryOrder(); break;            // 进度跟踪复用查询
-            case 9: sys.buyProduct(); break;            // 购买商品（下单）（V1.3）
-            case 10: sys.requestAfterSale(); break;     // 申请售后（V1.3）
-            case 11: sys.updateUser(); break;
-            case 12: {
+            case 9: sys.buyProduct(); break;            // 购买商品（下单）
+            case 10: sys.requestAfterSale(); break;     // 申请售后
+            case 11: sys.rateTransaction(); break;      // 交易口碑评分（V1.4）
+            case 12: sys.filterByPriceRange(); break;   // 价格区间智能筛选（V1.4）
+            case 13: {
+                // 相似商品推荐（V1.4）
+                std::string pid = utils::readLine("输入参考商品编号：");
+                sys.recommendSimilar(pid);
+                break;
+            }
+            case 14: sys.updateUser(); break;
+            case 15: {
                 // 交互式密码重置（登录权限验证扩展）
                 std::string oldP = utils::readLine("原密码：");
                 std::string newP1 = utils::readLine("新密码：");
@@ -157,7 +168,7 @@ static void runStudentMenu(TradeSystem& sys) {
                 }
                 break;
             }
-            case 13: sys.listAnnouncements(); break;
+            case 16: sys.listAnnouncements(); break;
             default: break;
         }
         utils::pause();
