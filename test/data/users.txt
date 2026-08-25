@@ -1,0 +1,4 @@
+accountId|name|password|role|phone|email|registerTime|active|creditScore
+2023001001|张三|123456|student|13800000001|zhangsan@stu.edu.cn|2026-08-26 00:29|1|5
+op0001|运营小张|op123456|operator|13900000002|op@campus.com|2026-08-26 00:29|1|5
+admin|管理员|admin123|admin|13700000003|admin@campus.com|2026-08-26 00:29|1|5

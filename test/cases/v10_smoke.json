@@ -1,0 +1,71 @@
+{
+  "description": "V1.0 冒烟测试：欢迎页、三角色登录、菜单往返、占位提示、登录失败退出",
+  "cases": [
+    {
+      "name": "welcome_display",
+      "input": "\n",
+      "expect_contains": [
+        "校园二手物品交易平台管理系统",
+        "2026年第四届大学生信息系统创新大赛",
+        "内置测试账号",
+        "管理员：admin / admin123"
+      ]
+    },
+    {
+      "name": "admin_login_menu",
+      "input": "\nadmin\nadmin123\n\n6\n\n0\n\n",
+      "expect_contains": [
+        "登录成功！欢迎 管理员（系统管理员）",
+        "系统管理员",
+        "请选择操作：",
+        "（暂无商品数据）",
+        "已退出登录。"
+      ],
+      "expect_not_contains": ["账号或密码错误"]
+    },
+    {
+      "name": "student_login_browse",
+      "input": "\n2023001001\n123456\n\n1\n\n0\n\n",
+      "expect_contains": [
+        "登录成功！欢迎 张三（学生）",
+        "普通学生用户",
+        "（暂无商品数据）",
+        "已退出登录。"
+      ],
+      "expect_not_contains": ["账号或密码错误"]
+    },
+    {
+      "name": "operator_login_placeholder",
+      "input": "\nop0001\nop123456\n\n1\n\n0\n\n",
+      "expect_contains": [
+        "登录成功！欢迎 运营小张（平台运营）",
+        "平台运营商户",
+        "【商品录入】功能将在后续版本实现"
+      ],
+      "expect_not_contains": ["账号或密码错误"]
+    },
+    {
+      "name": "wrong_password_hint",
+      "input": "\nadmin\nwrongpass\n\n",
+      "expect_contains": ["账号或密码错误（第 1/3 次）"]
+    },
+    {
+      "name": "login_fail_exit",
+      "input": "\nbad\nx\n\nbad\nx\n\nbad\nx\n\n",
+      "expect_contains": [
+        "连续登录失败超过 3 次，程序退出。",
+        "程序已退出，感谢使用！"
+      ],
+      "expect_not_contains": ["登录成功"]
+    },
+    {
+      "name": "seed_data_created",
+      "input": "\nadmin\nadmin123\n\n0\n\n",
+      "expect_contains": ["登录成功！欢迎 管理员"],
+      "post_check": {
+        "file": "test/data/users.txt",
+        "expect_contains": ["2023001001|张三|123456|student", "op0001|运营小张|op123456|operator", "admin|管理员|admin123|admin"]
+      }
+    }
+  ]
+}

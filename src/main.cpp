@@ -171,10 +171,19 @@ static bool runLogin(TradeSystem& sys) {
 }
 
 // ==================== 主入口 ====================
-int main() {
+int main(int argc, char* argv[]) {
     utils::initConsole();
 
-    TradeSystem sys;
+    // 解析命令行参数：--data-dir <path>（测试时指定隔离数据目录）
+    std::string dataDir;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--data-dir" && i + 1 < argc) {
+            dataDir = argv[++i];
+        }
+    }
+
+    TradeSystem sys(dataDir);
     if (!sys.loadAll()) {
         std::cout << "警告：部分数据文件加载失败，已使用空数据启动。" << std::endl;
     }

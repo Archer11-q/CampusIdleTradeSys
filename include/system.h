@@ -53,7 +53,8 @@ private:
     bool saveConfig() const;
 
 public:
-    TradeSystem();
+    // dataDir 为空时自动定位正式数据目录；测试时传入 test/data 实现数据隔离
+    explicit TradeSystem(const std::string& dataDir = "");
 
     // ---- 文件读写（DSH.md §2.2-F / §8）----
     bool loadAll();   // 从 data/ 加载全部数据

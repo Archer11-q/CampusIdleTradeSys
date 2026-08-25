@@ -16,8 +16,8 @@
 namespace fs = std::filesystem;
 
 // ==================== 构造与初始化 ====================
-TradeSystem::TradeSystem() {
-    dataDir_ = utils::locateDataDir();
+TradeSystem::TradeSystem(const std::string& dataDir) {
+    dataDir_ = dataDir.empty() ? utils::locateDataDir() : dataDir;
     fs::create_directories(dataDir_);
     fs::create_directories(utils::joinPath(dataDir_, "..")); // 确保项目根存在
     fs::create_directories(cfg::kReportsDir);

@@ -46,8 +46,38 @@ cmake --build build -j
 ├── src/              # 实现（main/models/utils/system）
 ├── data/             # 数据文件（运行时读写）
 ├── reports/          # 报表导出目录
+├── test/             # 自动化测试（见下方「测试」章节）
 └── docs/             # 设计文档 DSH.md（不推送）
 ```
+
+## 测试
+
+自动化测试通过 `test/run_tests.py` 驱动（Python 标准库，无第三方依赖）。
+
+### 运行方法
+
+```bash
+# 先构建
+cmake -S . -B build && cmake --build build -j
+
+# 运行全部用例
+python3 test/run_tests.py
+
+# 只运行指定用例集
+python3 test/run_tests.py --case v10_smoke
+
+# 指定可执行文件路径
+python3 test/run_tests.py --exe ./build/CampusIdleTradeSys
+```
+
+### 设计要点
+
+- **数据隔离**：程序支持 `--data-dir <路径>` 参数，测试用例统一运行在 `test/data/`，不污染正式 `data/`；
+- **用例格式**：`test/cases/*.json`，每个用例 = 一段输入序列 + 断言关键词；
+- **幂等可重复**：每个用例运行前自动清空 `test/data/`，可反复执行做回归；
+- **断言方式**：`expect_contains`（输出必须包含）与 `expect_not_contains`（输出不得包含），另支持 `post_check` 校验生成的数据文件内容；
+- **退出码**：全部通过返回 0，有失败返回 1（可用于 CI 或脚本集成）；
+- **用例集**：`v10_smoke`（V1.0 冒烟）、后续版本按 `vXX_功能名.json` 递增，覆盖 DSH.md §11 测试矩阵。
 
 ## 版本规划
 

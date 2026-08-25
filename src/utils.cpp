@@ -7,10 +7,12 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 #ifdef _WIN32
@@ -132,9 +134,9 @@ std::string readLine(const std::string& prompt) {
     if (!prompt.empty()) std::cout << prompt;
     std::string line;
     if (!std::getline(std::cin, line)) {
-        // EOF 处理：清空并置为空串
-        std::cin.clear();
-        return "";
+        // 输入流结束（EOF/管道关闭）：干净退出，避免后续读取死循环
+        std::cout << std::endl;
+        std::exit(0);
     }
     return trim(line);
 }
