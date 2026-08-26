@@ -13,6 +13,8 @@ namespace utils {
 // ---- 控制台编码 ----
 // Windows 下将控制台代码页切换为 UTF-8（65001），避免中文乱码；其他平台无操作。
 void initConsole();
+// 清屏：Windows 用 cls，Linux/macOS 用 clear
+void clearScreen();
 
 // ---- 时间工具 ----
 // 校验时间字符串格式：YYYY-MM-DD HH:MM（含月/日/时/分合法性）

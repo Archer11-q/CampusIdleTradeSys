@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-生成决赛《设计说明文档》HTML，随后由 gen_pdf.ps1 用 Edge 无头模式转 PDF。
+生成《设计说明文档》HTML，随后由 Edge 无头模式转 PDF。
 内容：项目概述、功能结构、数据结构与类设计、业务流程、功能页快照、测试说明。
 """
 import os
@@ -71,7 +71,7 @@ pre { background: #f6f8fa; border: 1px solid #ddd; padding: 10px; font-size: 12p
 </style>
 </head>
 <body>
-<h1>校园二手物品交易平台管理系统<br><span class="small">设计说明文档（第四届大学生信息系统创新大赛 · C++赛道决赛）</span></h1>
+<h1>校园二手物品交易平台管理系统<br><span class="small">设计说明文档</span></h1>
 """)
 
     # 一、项目概述

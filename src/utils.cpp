@@ -41,6 +41,14 @@ void initConsole() {
     // Linux/其他平台无需处理
 }
 
+void clearScreen() {
+#ifdef _WIN32
+    if (std::system("cls") != 0) { /* 忽略 */ }
+#else
+    if (std::system("clear") != 0) { /* 忽略 */ }
+#endif
+}
+
 // ==================== 时间工具 ====================
 bool isValidTime(const std::string& t) {
     // 格式：YYYY-MM-DD HH:MM

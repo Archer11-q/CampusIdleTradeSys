@@ -1,7 +1,6 @@
 //
 // config.h - 全局常量与配置
 // 项目：校园二手物品交易平台管理系统 CampusIdleTradeSys
-// 依据：docs/DSH.md（开发用设计文档，不推送 GitHub）
 //
 #ifndef CAMPUS_IDLE_TRADE_CONFIG_H
 #define CAMPUS_IDLE_TRADE_CONFIG_H
@@ -13,7 +12,6 @@ namespace cfg {
 // ---- 程序版本 ----
 inline const std::string kVersion      = "V1.0.0";
 inline const std::string kProjectName  = "校园二手物品交易平台管理系统";
-inline const std::string kCompetition  = "2026年第四届大学生信息系统创新大赛 - C++编程巅峰赛";
 
 // ---- 数据文件目录与文件名 ----
 inline const std::string kDataDir        = "data";

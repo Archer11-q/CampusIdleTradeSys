@@ -10,8 +10,8 @@
 
 // ==================== 菜单打印 ====================
 static void printWelcome() {
+    utils::clearScreen();
     utils::printMenuHeader(cfg::kProjectName + "  " + cfg::kVersion);
-    std::cout << cfg::kCompetition << std::endl;
     utils::printDivider();
     std::cout << "提示：内置测试账号" << std::endl;
     std::cout << "  学生：2023001001 / 123456" << std::endl;
@@ -21,6 +21,7 @@ static void printWelcome() {
 }
 
 static void printStudentMenu() {
+    utils::clearScreen();
     utils::printMenuHeader("普通学生用户");
     std::cout << " 1  浏览全部商品" << std::endl;
     std::cout << " 2  按分类/关键词检索商品" << std::endl;
@@ -43,6 +44,7 @@ static void printStudentMenu() {
 }
 
 static void printOperatorMenu() {
+    utils::clearScreen();
     utils::printMenuHeader("平台运营商户");
     std::cout << " 1  商品录入（批量）" << std::endl;
     std::cout << " 2  订单录入（批量）" << std::endl;
@@ -63,6 +65,7 @@ static void printOperatorMenu() {
 // ==================== 运营：订单状态管理子菜单（V1.3 状态机） ====================
 static void runOrderStatusMenu(TradeSystem& sys) {
     for (;;) {
+        utils::clearScreen();
         utils::printMenuHeader("订单状态管理");
         std::cout << " 1  支付确认（待付款 → 待发货）" << std::endl;
         std::cout << " 2  发货确认（待发货 → 已完成）" << std::endl;
@@ -83,6 +86,7 @@ static void runOrderStatusMenu(TradeSystem& sys) {
 }
 
 static void printAdminMenu() {
+    utils::clearScreen();
     utils::printMenuHeader("系统管理员");
     std::cout << " 1  新增用户账号" << std::endl;
     std::cout << " 2  注销用户账号" << std::endl;
@@ -101,6 +105,7 @@ static void printAdminMenu() {
 // ==================== 数据统计子菜单（运营 11 / 管理员 7） ====================
 static void runStatMenu(TradeSystem& sys) {
     for (;;) {
+        utils::clearScreen();
         utils::printMenuHeader("交易数据统计");
         std::cout << " 1  指定时间段统计（订单量/交易额/转化率）" << std::endl;
         std::cout << " 2  品类销量分布与交易额占比" << std::endl;
@@ -203,6 +208,7 @@ static void runOperatorMenu(TradeSystem& sys) {
 // ==================== 管理员：数据监控子菜单（含专项查询与排序） ====================
 static void runAdminMonitor(TradeSystem& sys) {
     for (;;) {
+        utils::clearScreen();
         utils::printMenuHeader("全局数据监控 / 专项查询");
         std::cout << " 1  完整展示所有商品" << std::endl;
         std::cout << " 2  完整展示全部交易订单" << std::endl;
@@ -272,8 +278,12 @@ static void runAdminMenu(TradeSystem& sys) {
 // 返回 false 表示连续登录失败超过次数上限，程序应退出。
 static bool runLogin(TradeSystem& sys) {
     for (int attempt = 1; attempt <= cfg::kMaxLoginAttempts; ++attempt) {
-        utils::printMenuHeader("用户登录");
+        utils::clearScreen();
+        utils::printMenuHeader("用户登录（输入 0 退出系统）");
         std::string id  = utils::readLine("账号：");
+        if (id == "0") {
+            return false; // 用户选择退出系统
+        }
         std::string pwd = utils::readLine("密码：");
         if (sys.login(id, pwd)) {
             std::cout << "登录成功！欢迎 " << sys.currentUser()->name << "（"
